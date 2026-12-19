@@ -6,7 +6,7 @@ const stages = {
   cutout:["Object cutout","RGBA","Transparent cutout at the original resolution of the working image."],
   depth:["Scene depth","Depth Anything V2","Bright colors are nearer. The downloadable array contains estimated meters."],
   plate:["Clean plate","Big-LaMa","The source mask was expanded around the object boundary before inpainting."],
-  placement:["Projection","Depth ratio","The arrow connects the contact points. Green shows the projected footprint."],
+  placement:["Projection","Object scale","The arrow connects the contact points. Green shows the projected footprint."],
   visibility:["Visibility","Depth comparison","Green is visible object area. Coral is hidden behind nearer scene pixels."],
   shadow:["Contact shadow","Approximation","White intensity indicates darkening beneath the object. Black means no shadow."],
   final:["Final composite","Output","Select Place base to try another destination."]
@@ -23,7 +23,7 @@ async function api(url, options){
 function controls(){
   $("process").disabled=busy || !run || !(box || objectPoint) || !target;
   $("process").textContent=prepared?"Update placement":"Process photo";
-  for(const name of ["auto","select","place","scene","upload","sample","shadow"]) $(name).disabled=busy;
+  for(const name of ["auto","select","place","scene","rule","upload","sample","shadow"]) $(name).disabled=busy;
 }
 function cards(){
   $("stages").replaceChildren();
@@ -89,18 +89,19 @@ let previewPending=false;
 async function previewDrag(){
   if(previewPending || !prepared || !drag || mode!=="place")return;
   previewPending=true;
-  const requested=target;
+  const requested=target, rule=$("rule").value;
+  const current=()=>drag && !busy && prepared && mode==="place" && active==="source" && target===requested && $("rule").value===rule;
   try{
     const data=await api("/api/runs/"+run+"/preview",{method:"POST",
-      headers:{"Content-Type":"application/json"},body:JSON.stringify({target:requested,reference})});
-    if(drag && active==="source" && target===requested){
+      headers:{"Content-Type":"application/json"},body:JSON.stringify({target:requested,reference,rule})});
+    if(current()){
       ctx.drawImage(artifacts.plate.img,0,0);
       const s=data.scale;
       ctx.drawImage(artifacts.cutout.img,target[0]-s*data.source[0],target[1]-s*data.source[1],
         canvas.width*s,canvas.height*s);
       $("scale").textContent=s.toFixed(3)+"×";
     }
-  }catch(error){if(drag)$("status").textContent=error.message;}
+  }catch(error){if(current())$("status").textContent=error.message;}
   finally{previewPending=false;if(drag && target!==requested)requestAnimationFrame(previewDrag);}
 }
 function location(e){
@@ -147,6 +148,11 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=()=>{drag=null;invalidate();};
 for(const id of ["auto","select","place"])$(id).onclick=()=>setMode(id);
 $("scene").onchange=invalidate;
+$("rule").onchange=()=>{
+  reference=null;
+  if(mode==="reference")setMode("place");
+  if(prepared)processRun();
+};
 $("shadow").onchange=()=>{if(prepared)processRun();};
 $("upload").onchange=e=>{const file=e.target.files[0];if(file)loadPhoto(file,false);e.target.value="";};
 async function sample(){try{const res=await fetch("/assets/sample.jpg");if(!res.ok)throw Error("Sample unavailable");await loadPhoto(await res.blob(),true);}catch(e){$("status").textContent=e.message;}}
@@ -170,7 +176,7 @@ async function processRun(){
       prepared=true;
     }
     geometryReset();
-    const data=await block("place",{target,reference,shadow:$("shadow").checked},"Compositing");
+    const data=await block("place",{target,reference,rule:$("rule").value,shadow:$("shadow").checked},"Compositing");
     $("sourceZ").textContent=data.sourceDepth.toFixed(2)+" m";$("targetZ").textContent=data.targetDepth.toFixed(2)+" m";
     $("scale").textContent=data.scale.toFixed(3)+"×";$("status").textContent="Complete. "+data.support+". Select an output below to inspect or download.";
   }catch(e){$("status").textContent=e.message;if(prepared)setMode(e.needsReference?"reference":"place");}

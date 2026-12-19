@@ -10,6 +10,8 @@
 <aside><h2>Edit controls</h2>
 <fieldset><legend>Object and destination</legend><button id="auto" aria-pressed="true">Drag object to destination</button><div class="pair"><button id="select" aria-pressed="false">Draw box</button><button id="place" aria-pressed="false">Place base</button></div></fieldset>
 <label for="scene">Depth model</label><select id="scene"><option value="outdoor">DA-2 Small · Outdoor</option><option value="indoor">DA-2 Small · Indoor</option></select>
+<label for="rule">Object size</label>
+<select id="rule"><option value="support">Depth ratio · check surface</option><option value="calibrated">Calibrated · depth and drag</option></select>
 <label class="check"><input type="checkbox" id="shadow"> Approximate contact shadow</label>
 <button class="primary" id="process" disabled>Process photo</button>
 <p role="status" id="status">Loading…</p>

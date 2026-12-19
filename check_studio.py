@@ -48,6 +48,12 @@ def check():
     for name in ("placement", "visibility", "shadow", "final"):
         assert np.any(load_png(name))
     assert np.any(load_png("final") != plate)
+    calibrated = process("preview", target=target, rule="calibrated")
+    applied = process("place", target=target, rule="calibrated")
+    assert 0 < applied["scale"] == calibrated["scale"]
+    assert applied["support"] == "Calibrated apparent width"
+    assert np.any(load_png("final") != plate)
+    assert client.post(base+"/place", json={"target": target, "rule": "invalid"}).status_code == 400
     edge_target = [156, 499]
     ambiguous = client.post(base+"/place", json={"target": edge_target})
     assert ambiguous.status_code == 422 and ambiguous.json["needsReference"]

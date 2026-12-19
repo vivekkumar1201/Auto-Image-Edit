@@ -1,8 +1,10 @@
 """Single-user, local research studio. Run with python studio.py."""
 import io
+import json
 import secrets
 import time
 from collections import OrderedDict
+from pathlib import Path
 from threading import RLock
 
 import cv2
@@ -14,8 +16,10 @@ from werkzeug.exceptions import HTTPException
 
 from placement import SurfaceChoice, placement_geometry
 from relocate import render_move
+from scale_model import anchor, measure
 from studio_models import clean_plate, estimate_depth, extract_mask
 
+SCALE_WEIGHTS = json.loads(Path(__file__).with_name("scale_weights.json").read_text())["combined"]
 app = Flask(__name__, static_folder="studio_assets", static_url_path="/assets")
 app.config["MAX_CONTENT_LENGTH"] = 16 << 20
 torch.set_num_threads(4)
@@ -126,12 +130,23 @@ def process(key, stage):
             target = coords(args.get("target"), 2, image.shape)
             reference = coords(args["reference"], 2, image.shape) if args.get("reference") is not None else None
             depth, mask = run["meters"], run["mask"]
-            source, source_z, target_z, method = placement_geometry(depth, mask, target, reference)
+            rule = args.get("rule", "support")
+            if rule == "calibrated":
+                source = anchor(mask)
+                cues = measure(depth, source, target)
+                source_z, target_z = cues.source_z, cues.target_z
+                scale = cues.scale(SCALE_WEIGHTS)
+                method = "Calibrated apparent width"
+            elif rule == "support":
+                source, source_z, target_z, method = placement_geometry(depth, mask, target, reference)
+                scale = source_z / target_z
+            else:
+                abort(400, "Unknown placement rule")
             if stage == "preview":
-                return jsonify(scale=source_z/target_z, source=source)
+                return jsonify(scale=scale, source=source)
             result, scale, footprint, visible, source = render_move(
                 image, mask, target, depth=depth, background=run["plate"],
-                contact_depths=(source_z, target_z))
+                contact_depths=(source_z, target_z), scale_override=scale)
             placement = run["plate"].copy()
             placement[footprint > 0.5] = (135, 235, 165)
             cv2.arrowedLine(placement, source, tuple(target), (245, 245, 245), 2)

@@ -1,0 +1,16 @@
+annotation fixed 62 0.0 n/a
+annotation cursor 62 0.1031 n/a
+annotation cursor_or_fixed 62 0.1031 n/a
+annotation support 52 0.0933 n/a
+annotation symmetric 62 0.111 31.11
+annotation depth_fit 62 0.0912 n/a
+annotation vertical_fit 62 0.0 n/a
+annotation combined 62 0.0652 30.24
+sam fixed 62 0.0 n/a
+sam cursor 60 0.2248 n/a
+sam cursor_or_fixed 62 0.2266 n/a
+sam support 47 0.1889 n/a
+sam symmetric 62 0.2258 63.08
+sam depth_fit 62 0.1709 n/a
+sam vertical_fit 62 0.1424 n/a
+sam combined 62 0.1867 60.78

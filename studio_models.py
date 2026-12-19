@@ -103,16 +103,22 @@ def lama_model():
     return torch.jit.load(str(verified("big-lama.pt")), map_location="cpu").eval()
 
 
+def removal_mask(mask):
+    import cv2
+    # Cover narrow boundary remnants around larger extractions before filling.
+    _, _, object_width, object_height = cv2.boundingRect(mask)
+    radius = max(2, min(12, round(.025*max(object_width, object_height))))
+    diameter = 2*radius + 1
+    return cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (diameter, diameter)))
+
+
 def clean_plate(image, mask):
     import cv2
     import numpy as np
     import torch
     h, w = mask.shape
-    # Cover narrow boundary remnants around larger extractions before filling.
-    _, _, object_width, object_height = cv2.boundingRect(mask)
-    radius = max(2, min(12, round(.025*max(object_width, object_height))))
-    diameter = 2*radius + 1
-    hole = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (diameter, diameter)))
+    hole = removal_mask(mask)
+
     def tensor(array):
         padded = cv2.copyMakeBorder(array, 0, -h % 8, 0, -w % 8, cv2.BORDER_REPLICATE)
         return torch.from_numpy(padded.copy()).float() / 255.

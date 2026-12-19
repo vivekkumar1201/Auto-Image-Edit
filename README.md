@@ -2,13 +2,33 @@
 
 Move an object toward or away from the camera in a single photograph. Drag from the object to the point where its base should land. The editor estimates depth at both positions, adjusts the object’s size, fills the space it vacated and saves the composite. Inference runs locally after the initial model download.
 
-[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Research and evaluation](#support-aware-relocation-study)
+[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Experiments and results](experiments/scale/README.md)
 
-## Architecture
+## Predicting scale from a drag
+
+![MobileSAM and Depth Anything V2 feed two branches. The first predicts scale from two depth patches and vertical motion, then tests visibility. Big-LaMa restores the background in the second branch.](docs/figures/calibrated-relocation.png)
+
+**Figure 1.** Choose **Calibrated · depth and drag** for this experimental path. A point on the dog selects it and the release point specifies its new base. The [scale model](scale_model.py) combines the log depth ratio with the vertical displacement divided by image height. The result here is 1.304×. The depth used for occlusion stays independent of the predicted size.
+
+[Full-resolution PNG](docs/figures/calibrated-relocation.png) · [Paper figure (PDF)](docs/figures/calibrated-relocation.pdf) · [Editable vector (SVG)](docs/figures/calibrated-relocation.svg)
+
+We evaluated eight rules on 162 directed moves from 100 ReS pairs. The numbers below give mean absolute percentage error in apparent width. Smaller values are better. Each row covers all moves. Both directions of a pair stay together in five-fold cross-validation.
+
+| Placement | Supplied mask | Simulated click + MobileSAM |
+| --- | ---: | ---: |
+| Fixed size | 41.13% | 73.31% |
+| Depth at cursor with fixed-size fallback | 30.16% | 61.66% |
+| Calibrated depth and drag | 30.46% | 61.22% |
+
+Both depth rules improve on fixed size. The paired intervals leave their ranking uncertain. Only 35 of 162 click-based calibrated placements are within 10% of the reference width. Endpoints come from the reference silhouettes. This study measures image geometry and does not establish physical depth accuracy or user preference. The editor uses a separate [fit on all pairs](scale_weights.json) after evaluation.
+
+[Experiment protocol](experiments/scale/README.md) · [All scores](experiments/scale/results/summary.csv) · [Paired intervals](experiments/scale/results/contrasts.csv)
+
+## Default support check
 
 ![Two branches share a MobileSAM object mask and a Depth Anything V2 depth map. The foreground branch estimates scale and visibility. The background branch fills the former object location with Big-LaMa. Alpha compositing produces the edited photo.](docs/figures/relocation-architecture.png)
 
-**Figure 1.** One point-prompt edit of the bundled photograph. The drag starts on the dog at (291, 300) and ends on the ground at (156, 443). The white and teal dots on the foreground depth map mark the source and target contact points. Estimated support depths of 8.65 m and 6.10 m give a scale factor of 1.418× using the unrounded values. The white region in the background photograph visualizes the inpainting mask. Big-LaMa receives the RGB image and mask separately. The optional contact shadow is off for this edit.
+**Figure 2.** One point-prompt edit of the bundled photograph. The drag starts on the dog at (291, 300) and ends on the ground at (156, 443). The white and teal dots on the foreground depth map mark the source and target contact points. Estimated support depths of 8.65 m and 6.10 m give a scale factor of 1.418× using the unrounded values. The white region in the background photograph visualizes the inpainting mask. Big-LaMa receives the RGB image and mask separately. The optional contact shadow is off for this edit.
 
 [Full-resolution PNG](docs/figures/relocation-architecture.png) · [Paper figure (PDF)](docs/figures/relocation-architecture.pdf) · [Editable vector (SVG)](docs/figures/relocation-architecture.svg)
 
@@ -27,7 +47,7 @@ Import an RGB photo and select the indoor or outdoor depth model. In **Drag obje
 | Selection | MobileSAM TinyViT with a point or box prompt | Binary mask and transparent PNG cutout |
 | Scene depth | Depth Anything V2 Small metric, indoor or outdoor | Depth heatmap and aligned float32 array in estimated meters |
 | Removal | Big-LaMa over a size-adaptive dilated source mask | Inpainted clean plate |
-| Placement | Source/target support-depth ratio about the bottom-center anchor | Projected footprint, direction, estimated distances and scale |
+| Placement | Support-depth ratio or calibrated depth and drag about the bottom-center anchor | Projected footprint, direction, estimated distances and scale |
 | Compositing | Depth comparison with nearer scene pixels, optional soft contact ellipse, alpha blending | Visibility map, shadow opacity and final PNG |
 
 ### Run on an M4 Pro MacBook
@@ -67,7 +87,7 @@ Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Dept
 
 ![Relocation Studio after processing the sample photograph](studio-view.png)
 
-## Paired photographic evaluation
+## Earlier visible-mask evaluation
 
 The placement benchmark runs the studio on 162 directed moves across 100 ReS photo pairs. It compares fixed size, depth at the drop pixel, and support selection with and without a scripted reference tap. It repeats the evaluation with dataset masks and with point-prompted MobileSAM masks. The report gives completed and unresolved counts and compares width errors on the same cases.
 
