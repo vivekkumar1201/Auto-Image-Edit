@@ -9,7 +9,11 @@ if [[ $# == 2 ]]; then
 fi
 latexmk -pdf -interaction=nonstopmode -halt-on-error manuscript.tex
 tmp=$(mktemp -d)
-sed 's/\(\\includegraphics\[[^]]*\]{fig[^}]*\)\.pdf}/\1.png}/' manuscript.tex > "$tmp/manuscript.tex"
+# Word: PNG figures; IEEEtran-only macros rewritten for pandoc (drop cap, keyword block).
+sed -e 's/\(\\includegraphics\[[^]]*\]{fig[^}]*\)\.pdf}/\1.png}/' \
+    -e 's/\\IEEEPARstart{\([^}]*\)}{\([^}]*\)}/\1\2/' \
+    -e 's/\\begin{IEEEkeywords}/\\noindent\\textbf{Index Terms---}/' -e 's/\\end{IEEEkeywords}//' \
+    manuscript.tex > "$tmp/manuscript.tex"
 pandoc "$tmp/manuscript.tex" -s --citeproc --bibliography=references.bib --resource-path=figures -o manuscript.docx
 rm -r "$tmp"
 (cd "$ROOT" && python downloads/package.py)

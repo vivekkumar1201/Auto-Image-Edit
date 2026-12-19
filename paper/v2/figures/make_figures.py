@@ -2,7 +2,7 @@
 
     PYTHONPATH=. python paper/v2/figures/make_figures.py [--data DATA_ROOT] [--cache DEPTH_CACHE]
 
-Figures 1, 2 and 8 also need the ReS photos (--data) and the depth cache (--cache). The others read only CSV/JSON
+Figures 0, 1, 2 and 8 also need the ReS photos (--data) and the depth cache (--cache). The others read only CSV/JSON
 under experiments/v2/results. Nothing is simulated: every mark is a measured value or a real image.
 """
 from __future__ import annotations
@@ -427,12 +427,11 @@ def fig_qualitative(data, cache):
     from data import destination, load_photo
     from scale_model import anchor
     P = {r["case"]: r for r in rows(RES / "phase5/predictions.csv")}
-    err = {c: abs(float(r["E12"]) - float(r["y"])) for c, r in P.items()}
-    big = [c for c, r in P.items() if abs(float(r["y"])) > math.log(1.2)]
-    good = sorted(big, key=lambda c: (err[c], c))[:3]          # lowest E12 error among clear scale changes
-    bad = sorted(P, key=lambda c: (-err[c], c))[:3]             # highest E12 error overall
+    T = json.loads((RES / "paper_tables/typical.json").read_text())   # fixed rule: experiments/v2/paper_tables.py
+    good, bad = T["typical"], T["worst"]
+    pct = "/".join(str(q) for q in T["percentiles"])
     fig, axs = plt.subplots(2, 6, figsize=(7.2, 2.55), gridspec_kw=dict(wspace=0.03, hspace=0.3))
-    for row, cases, tag in ((0, good, "lowest error (|s−1| > 20 %)"), (1, bad, "highest error")):
+    for row, cases, tag in ((0, good, f"typical ({pct}th pct.)"), (1, bad, "highest error")):
         for k, case in enumerate(cases):
             with np.load(Path(cache) / f"{case}.npz") as z:
                 mask = z["annotation"]
@@ -458,13 +457,74 @@ def fig_qualitative(data, cache):
     save(fig, "fig8_qualitative")
 
 
+# ------------------------------------------------------------------ Fig 9 magnitude sweep
+def fig_magnitude():
+    M = rows(RES / "paper_tables/magnitude.csv")
+    bins = list(dict.fromkeys(r["bin"] for r in M)); arms = [("E1", "#b0b0b0", "s"), ("E2", "#6f6f6f", "^"), ("E12", BLUE, "o")]
+    fig, axs = plt.subplots(1, 2, figsize=(7.0, 2.35), gridspec_kw=dict(wspace=0.28))
+    for k, (a, col, mk) in enumerate(arms):
+        R = [next(r for r in M if r["bin"] == b and r["arm"] == a) for b in bins]
+        x = np.arange(len(bins)) + (k - 1) * 0.2
+        for ax, key, lo, hi in ((axs[0], "mean_abs_log", "lo", "hi"), (axs[1], "bias", "bias_lo", "bias_hi")):
+            v = np.array([float(r[key]) for r in R])
+            ax.vlines(x, [float(r[lo]) for r in R], [float(r[hi]) for r in R], color=col, lw=1.6)
+            ax.plot(x, v, mk, ms=5, color=col, mec="white", mew=0.8, label=ARM_LABEL[a], ls="none")
+    n = [next(r for r in M if r["bin"] == b)["n"] for b in bins]
+    for ax in axs:
+        ax.set_xticks(range(len(bins))); ax.set_xticklabels([f"{b}\nn={m}" for b, m in zip(bins, n)], fontsize=6.5)
+        ax.grid(axis="y", color=GRID, lw=0.6); ax.set_axisbelow(True); ax.tick_params(axis="y", labelsize=7)
+        ax.set_xlabel("annotated scale $s$", fontsize=7.5)
+    axs[0].set_ylabel("mean |Δ log s|", fontsize=7.5); axs[0].set_title("(a) error by scale magnitude", fontsize=8)
+    axs[1].axhline(0, color=INK2, lw=0.8); axs[1].set_ylabel("mean signed error  $\\hat y - y$", fontsize=7.5)
+    axs[1].set_title("(b) signed bias: shrinkage overestimated, growth underestimated", fontsize=8)
+    axs[0].legend(fontsize=6.5, frameon=False, loc="upper center")
+    save(fig, "fig9_magnitude")
+
+
+# ------------------------------------------------------------------ Fig 0 problem illustration
+def fig_teaser(data, cache):
+    """Fixed rule: the median annotated enlargement among non-truncated moves with s > 1.1 (nearest rank, ties by
+    case id), shown with the E0, E2 and E12 boxes."""
+    import cv2
+    from data import destination, load_photo
+    from scale_model import anchor
+    P = rows(RES / "phase5/predictions.csv")
+    grow = sorted((r for r in P if r["truncated"] == "0" and float(r["y"]) > math.log(1.1)),
+                  key=lambda r: (float(r["y"]), r["case"]))
+    r = grow[math.ceil(0.5 * len(grow)) - 1]
+    case = r["case"]
+    with np.load(Path(cache) / f"{case}.npz") as z:
+        mask = z["annotation"]
+    pair, d = case.split("_"); src = load_photo(data, case)[..., ::-1]; dst = load_photo(data, f"{pair}_{3 - int(d)}")[..., ::-1]
+    _, ext, _ = destination(data, case, mask.shape); q = anchor(ext); c = anchor(mask)
+    x, y0, w, h = cv2.boundingRect(mask)
+    fig, axs = plt.subplots(1, 2, figsize=(3.5, 1.45), gridspec_kw=dict(wspace=0.04))
+    axs[0].imshow(src); axs[0].contour(mask > 0, levels=[0.5], colors=[BLUE], linewidths=0.8)
+    axs[0].plot(*c, "o", ms=3, mfc="white", mec=INK, mew=0.6)
+    axs[0].set_title("(a) source, contact $c$", fontsize=6.5, pad=2)
+    axs[1].imshow(dst)
+    tx, ty, tw, th = cv2.boundingRect(ext)
+    axs[1].add_patch(Rectangle((tx, ty), tw, th, fill=False, ec="white", lw=0.9, ls=(0, (2, 1.5))))
+    for key, col in (("E0", GRAY), ("E2", "#6f6f6f"), ("E12", ORANGE)):
+        s_ = math.exp(float(r[key])); pw, ph = w * s_, h * s_
+        axs[1].add_patch(Rectangle((q[0] - pw / 2, q[1] - ph), pw, ph, fill=False, ec=col, lw=1.0))
+    axs[1].plot(*q, "o", ms=3, mfc="white", mec=INK, mew=0.6)
+    axs[1].set_title(f"(b) destination, $s$ = {math.exp(float(r['y'])):.2f}", fontsize=6.5, pad=2)
+    axs[1].set_xlim(0, dst.shape[1]); axs[1].set_ylim(dst.shape[0], 0)
+    for a in axs:
+        a.set_xticks([]); a.set_yticks([]); a.spines[:].set_visible(False)
+    save(fig, "fig0_teaser")
+    return case, {k: round(math.exp(float(r[k])), 2) for k in ("y", "E0", "E2", "E12")}
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data", type=Path, default=Path("/home/user/liyaojiang1998/pixelman/datasets/ReS"))
     ap.add_argument("--cache", type=Path, default=Path("/home/user/v2-cache"))
     a = ap.parse_args()
-    fig_compression(); fig_ablation(); fig_strata(); fig_calibration(); fig_seeds()
+    fig_magnitude(); fig_compression(); fig_ablation(); fig_strata(); fig_calibration(); fig_seeds()
     if a.data.exists() and a.cache.exists():
-        fig_architecture(a.data, a.cache); fig_hypotheses(a.data, a.cache); fig_qualitative(a.data, a.cache)
+        fig_architecture(a.data, a.cache); fig_teaser(a.data, a.cache); fig_hypotheses(a.data, a.cache)
+        fig_qualitative(a.data, a.cache)
     else:
-        print("skipped figures 1, 2 and 8 (ReS photos / depth cache not found)")
+        print("skipped figures 0, 1, 2 and 8 (ReS photos / depth cache not found)")

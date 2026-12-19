@@ -1,0 +1,7 @@
+{
+ "depth_anything_v2_small_outdoor_onnx": 24710465,
+ "mobile_sam_total": 10140231,
+ "mobile_sam_image_encoder": 6075415,
+ "geocalib_pinhole": 28951604,
+ "note": "parameter counts from the weight files; GFLOPs were not measured"
+}

@@ -137,5 +137,22 @@ class Formulation(unittest.TestCase):
         self.assertAlmostEqual(ys[sel].mean(), m0 + k * (x - beta * m0), delta=0.02)
 
 
+    def test_error_propagation(self):
+        """Manuscript Sec. III-C: first-order propagation of depth and horizon errors into y = log s."""
+        # H1: relative depth errors enter as their difference; a common factor cancels exactly.
+        zc, zq, ec, eq = 2.0, 3.1, 0.03, -0.02
+        y_true = math.log(zc / zq)
+        y_hat = math.log(zc * (1 + ec) / (zq * (1 + eq)))
+        self.assertAlmostEqual(y_hat - y_true, ec - eq, delta=2e-3)
+        self.assertAlmostEqual(math.log(zc * 1.7 / (zq * 1.7)), y_true, places=12)
+        # H3: dy/dv_h = 1/(v_c - v_h) - 1/(v_q - v_h); dy/dv_c = -1/(v_c - v_h); dy/dv_q = 1/(v_q - v_h).
+        y = lambda vq, vc, vh: math.log((vq - vh) / (vc - vh))
+        vq, vc, vh, h = 140.0, 200.0, 100.0, 1e-4
+        self.assertAlmostEqual((y(vq, vc, vh + h) - y(vq, vc, vh - h)) / (2 * h), 1 / (vc - vh) - 1 / (vq - vh), places=6)
+        self.assertAlmostEqual((y(vq, vc + h, vh) - y(vq, vc - h, vh)) / (2 * h), -1 / (vc - vh), places=6)
+        self.assertAlmostEqual((y(vq + h, vc, vh) - y(vq - h, vc, vh)) / (2 * h), 1 / (vq - vh), places=6)
+        # The horizon sensitivity grows without bound as the drop approaches the horizon.
+        self.assertGreater(abs(1 / (vc - vh) - 1 / (101.0 - vh)), 50 * abs(1 / (vc - vh) - 1 / (vq - vh)))
+
 if __name__ == "__main__":
     unittest.main()
