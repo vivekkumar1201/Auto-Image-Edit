@@ -4,6 +4,16 @@ Move an object toward or away from the camera in a single photograph. Drag from 
 
 [Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Experiments and results](experiments/scale/README.md)
 
+## Inferring object translation
+
+![Contact-depth estimation, surface checks, optional direction, and projection of a single 3D displacement](docs/figures/translation.png)
+
+The experimental translation unit predicts motion along the camera axis from a selected object and its destination. **Translation · surface check** evaluates nearby depth planes, **Translation · same surface** assumes the object stays on the same support, and **Translation · toward camera** supplies an explicit direction. The projection view marks equal time steps. Export the trajectory as JSON after placement.
+
+On 58 enlargement cases with annotated selections the direction mode reduced mean width error from 22.52% to 17.08%. A constant training-set growth factor reached 15.43%. With simulated point selections the direction mode raised error from 53.31% to 57.96%. The studio keeps the earlier default. The same-surface model works best on continuous planar support in controlled tests. These measurements do not validate physical travel on real photographs.
+
+[Translation study and reproduction](experiments/translation/README.md) · [Architecture PDF](docs/figures/translation.pdf) · [Editable SVG](docs/figures/translation.svg)
+
 ## Predicting scale from a drag
 
 ![MobileSAM and Depth Anything V2 feed two branches. The first predicts scale from two depth patches and vertical motion, then tests visibility. Big-LaMa restores the background in the second branch.](docs/figures/calibrated-relocation.png)

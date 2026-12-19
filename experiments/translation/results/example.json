@@ -1,0 +1,194 @@
+{
+  "calibrated": {
+    "outputs": [
+      "placement",
+      "visibility",
+      "shadow",
+      "final"
+    ],
+    "scale": 1.303707269153158,
+    "sourceDepth": 8.704172134399414,
+    "support": "Calibrated apparent width",
+    "targetDepth": 6.112921237945557
+  },
+  "trajectory": {
+    "motion": {
+      "axialFraction": -0.23295664321211873,
+      "effectiveTargetDepth": 6.676477412029263,
+      "path": [
+        {
+          "scale": 1.0,
+          "t": 0,
+          "xy": [
+            310.0,
+            385.0
+          ]
+        },
+        {
+          "scale": 1.0618407119717248,
+          "t": 0.25,
+          "xy": [
+            278.64260223273425,
+            396.80992902923
+          ]
+        },
+        {
+          "scale": 1.131834141090678,
+          "t": 0.5,
+          "xy": [
+            243.15122886398223,
+            410.1768099083704
+          ]
+        },
+        {
+          "scale": 1.211706268683733,
+          "t": 0.75,
+          "xy": [
+            202.65069134432372,
+            425.43025910408585
+          ]
+        },
+        {
+          "scale": 1.303707269153158,
+          "t": 1,
+          "xy": [
+            156.00000000000003,
+            443.0
+          ]
+        }
+      ],
+      "surfaceAgreement": true,
+      "visibilityDepth": 6.112921237945557
+    },
+    "outputs": [
+      "placement",
+      "visibility",
+      "shadow",
+      "final"
+    ],
+    "scale": 1.303707269153158,
+    "sourceDepth": 8.704172134399414,
+    "support": "Calibrated trajectory",
+    "targetDepth": 6.112921237945557
+  },
+  "surface": {
+    "motion": {
+      "axialFraction": -0.2702754645917701,
+      "effectiveTargetDepth": 6.16202322596367,
+      "path": [
+        {
+          "scale": 1.0,
+          "t": 0,
+          "xy": [
+            310.0,
+            385.0
+          ]
+        },
+        {
+          "scale": 1.072465261717294,
+          "t": 0.25,
+          "xy": [
+            279.86973772834745,
+            396.3477611152977
+          ]
+        },
+        {
+          "scale": 1.1562534721911562,
+          "t": 0.5,
+          "xy": [
+            245.03151735871901,
+            409.46864930645654
+          ]
+        },
+        {
+          "scale": 1.2542434165994363,
+          "t": 0.75,
+          "xy": [
+            204.28837153907824,
+            424.8134704593082
+          ]
+        },
+        {
+          "scale": 1.3703801249338148,
+          "t": 1,
+          "xy": [
+            155.99999999999997,
+            443.0
+          ]
+        }
+      ],
+      "surfaceAgreement": true,
+      "visibilityDepth": 6.16202322596367
+    },
+    "outputs": [
+      "placement",
+      "visibility",
+      "shadow",
+      "final"
+    ],
+    "scale": 1.3703801249338146,
+    "sourceDepth": 8.444314158241161,
+    "support": "Inner strips",
+    "targetDepth": 6.16202322596367
+  },
+  "foreground": {
+    "motion": {
+      "axialFraction": -0.266623180151513,
+      "effectiveTargetDepth": 6.38343807933966,
+      "path": [
+        {
+          "scale": 1.0,
+          "t": 0,
+          "xy": [
+            310.0,
+            385.0
+          ]
+        },
+        {
+          "scale": 1.071416091387832,
+          "t": 0.25,
+          "xy": [
+            279.7485585552946,
+            396.3934000246293
+          ]
+        },
+        {
+          "scale": 1.153817206448404,
+          "t": 0.5,
+          "xy": [
+            244.8439248965271,
+            409.53930101299625
+          ]
+        },
+        {
+          "scale": 1.249949041317569,
+          "t": 0.75,
+          "xy": [
+            204.1230380907264,
+            424.87573890089527
+          ]
+        },
+        {
+          "scale": 1.3635555050766348,
+          "t": 1,
+          "xy": [
+            156.0,
+            443.0
+          ]
+        }
+      ],
+      "surfaceAgreement": true,
+      "visibilityDepth": 6.112921237945557
+    },
+    "outputs": [
+      "placement",
+      "visibility",
+      "shadow",
+      "final"
+    ],
+    "scale": 1.3635555050766348,
+    "sourceDepth": 8.704172134399414,
+    "support": "Toward camera \u00b7 Calibrated trajectory",
+    "targetDepth": 6.112921237945557
+  }
+}

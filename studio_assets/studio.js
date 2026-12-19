@@ -60,6 +60,8 @@ function show(key){
   cards();draw();
 }
 function geometryReset(){
+  $("trajectory").hidden=true;
+  $("motionFile").removeAttribute("href");
   for(const key of placeOutputs)delete artifacts[key];
   for(const id of ["sourceZ","targetZ","scale"])$(id).textContent="—";
 }
@@ -205,6 +207,13 @@ async function processRun(){
     }
     geometryReset();
     const data=await block("place",{target,reference,rule:$("rule").value,shadow:$("shadow").checked},"Compositing");
+    if(data.motion){
+      const dz=data.motion.axialFraction;
+      $("travel").textContent=Math.abs(dz)<0.0005?"No axial movement":
+        (100*Math.abs(dz)).toFixed(1)+"% "+(dz<0?"toward the camera":"away from the camera");
+      $("trajectory").hidden=false;
+      $("motionFile").href="data:application/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(data,null,2));
+    }
     $("sourceZ").textContent=data.sourceDepth.toFixed(2)+" m";$("targetZ").textContent=data.targetDepth.toFixed(2)+" m";
     $("scale").textContent=data.scale.toFixed(3)+"×";$("status").textContent="Complete. "+data.support+". Select an output below to inspect or download.";
   }catch(e){$("status").textContent=e.message;if(prepared)setMode(e.needsReference?"reference":"place");}

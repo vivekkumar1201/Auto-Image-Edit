@@ -5,3 +5,5 @@
 #review{background:#19211c;padding:12px;border-radius:9px;border:1px solid #435640}
 #reviewHint{font-size:13px;color:#d9e6d7;margin:0 0 10px}
 #refine{width:100%;font-size:13px;color:var(--lime)}
+
+#trajectory{font-size:13px;color:var(--muted)}#trajectory strong{color:var(--lime)}#trajectory p{margin:.4em 0}

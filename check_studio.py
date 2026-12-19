@@ -55,6 +55,19 @@ def check():
     assert applied["support"] == "Calibrated apparent width"
     assert np.any(load_png("final") != plate)
     assert client.post(base+"/place", json={"target": target, "rule": "invalid"}).status_code == 400
+    k = [[450, 0, 250], [0, 450, 250], [0, 0, 1]]
+    for rule in ("trajectory", "foreground", "surface"):
+        preview = process("preview", target=target, rule=rule)
+        result = process("place", target=target, rule=rule, intrinsics=k)
+        assert result["scale"] == preview["scale"]
+        motion = result["motion"]
+        assert "cameraTranslation" not in preview["motion"]
+        assert np.allclose(motion["path"][-1]["xy"], target)
+        assert np.isclose(motion["cameraTranslation"][2], result["sourceDepth"]*motion["axialFraction"])
+        assert np.isclose(motion["path"][-1]["scale"], result["scale"])
+        assert load_png("final").any()
+        if rule == "foreground":
+            assert result["scale"] > 1
     edge_target = [156, 499]
     ambiguous = client.post(base+"/place", json={"target": edge_target})
     assert ambiguous.status_code == 422 and ambiguous.json["needsReference"]

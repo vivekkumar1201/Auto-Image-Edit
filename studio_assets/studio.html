@@ -11,7 +11,7 @@
 <fieldset><legend>Object and destination</legend><button id="auto" aria-pressed="true">Drag object to destination</button><div class="pair"><button id="select" aria-pressed="false">Draw box</button><button id="place" aria-pressed="false">Place base</button></div></fieldset>
 <label for="scene">Depth model</label><select id="scene"><option value="outdoor">DA-2 Small · Outdoor</option><option value="indoor">DA-2 Small · Indoor</option></select>
 <label for="rule">Object size</label>
-<select id="rule"><option value="support">Depth ratio · check surface</option><option value="calibrated">Calibrated · depth and drag</option></select>
+<select id="rule"><option value="support">Depth ratio · check surface</option><option value="calibrated">Calibrated · depth and drag</option><option value="trajectory">Translation · surface check</option><option value="foreground">Translation · toward camera</option><option value="surface">Translation · same surface</option></select>
 <label class="check"><input type="checkbox" id="shadow"> Approximate contact shadow</label>
 <button class="primary" id="process" disabled>Process photo</button>
 <p role="status" id="status">Loading…</p>
@@ -19,7 +19,10 @@
   <p id="reviewHint"></p>
   <button id="refine" aria-describedby="reviewHint">Refine selection with a box</button>
 </div>
-<div class="metrics"><h2>Placement</h2><dl><dt>Source depth</dt><dd id="sourceZ">—</dd><dt>Destination depth</dt><dd id="targetZ">—</dd><dt>Object scale</dt><dd id="scale">—</dd></dl></div>
+<div class="metrics"><h2>Placement</h2><dl><dt>Source depth</dt><dd id="sourceZ">—</dd><dt>Visibility depth</dt><dd id="targetZ">—</dd><dt>Object scale</dt><dd id="scale">—</dd></dl>
+<div id="trajectory" hidden><strong id="travel"></strong>
+<p>Estimated change along the camera axis, relative to the starting depth. The orange dots in Projection mark equal time steps.</p>
+<a id="motionFile" download="translation.json">Download trajectory</a></div></div>
 <button class="sample" id="sample">Load sample photo</button></aside>
 <section class="outputs"><div class="top"><h2>Processing outputs</h2><a hidden id="raw">Download metric depth (.npy)</a></div><div id="stages"></div></section>
 </main><script type="module" src="/assets/studio.js"></script></body></html>

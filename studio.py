@@ -18,9 +18,11 @@ from placement import SurfaceChoice, placement_geometry
 from relocate import render_move
 from scale_model import anchor, measure
 from selection_review import suggest_box
+from translation import conditioned, continue_surface, estimate, solve
 from studio_models import clean_plate, estimate_depth, extract_mask
 
-SCALE_WEIGHTS = json.loads(Path(__file__).with_name("scale_weights.json").read_text())["combined"]
+WEIGHTS = json.loads(Path(__file__).with_name("scale_weights.json").read_text())
+SCALE_WEIGHTS = WEIGHTS["combined"]
 app = Flask(__name__, static_folder="studio_assets", static_url_path="/assets")
 app.config["MAX_CONTENT_LENGTH"] = 16 << 20
 torch.set_num_threads(4)
@@ -132,7 +134,20 @@ def process(key, stage):
             reference = coords(args["reference"], 2, image.shape) if args.get("reference") is not None else None
             depth, mask = run["meters"], run["mask"]
             rule = args.get("rule", "support")
-            if rule == "calibrated":
+            if rule in ("trajectory", "foreground", "surface"):
+                evidence = estimate(depth, mask, target)
+                solution = solve(evidence, image.shape[0], SCALE_WEIGHTS)
+                if rule == "surface":
+                    solution = continue_surface(depth, mask, evidence)
+                if rule == "foreground":
+                    solution = conditioned(solution, depth.shape, WEIGHTS["foreground_spread"])
+                motion = solution.motion
+                source, source_z = motion.source, motion.source_z
+                target_z = solution.visibility_z
+                scale, method = motion.scale, motion.mode
+                stats["motion"] = solution.diagnostic(args.get("intrinsics"))
+                stats["motion"]["effectiveTargetDepth"] = motion.target_z
+            elif rule == "calibrated":
                 source = anchor(mask)
                 cues = measure(depth, source, target)
                 source_z, target_z = cues.source_z, cues.target_z
@@ -144,13 +159,17 @@ def process(key, stage):
             else:
                 abort(400, "Unknown placement rule")
             if stage == "preview":
-                return jsonify(scale=scale, source=source)
+                return jsonify(scale=scale, source=source, **stats)
             result, scale, footprint, visible, source = render_move(
                 image, mask, target, depth=depth, background=run["plate"],
                 contact_depths=(source_z, target_z), scale_override=scale)
             placement = run["plate"].copy()
             placement[footprint > 0.5] = (135, 235, 165)
             cv2.arrowedLine(placement, source, tuple(target), (245, 245, 245), 2)
+            if "motion" in stats:
+                for sample in stats["motion"]["path"][1:-1]:
+                    xy = tuple(round(x) for x in sample["xy"])
+                    cv2.circle(placement, xy, 4, (40, 170, 255), -1, cv2.LINE_AA)
             visibility = np.zeros_like(image)
             visibility[footprint > 0] = (82, 115, 240)
             visibility[visible > 0] = (135, 235, 165)
