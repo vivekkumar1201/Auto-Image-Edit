@@ -149,3 +149,38 @@ stratum effects seen in §4.
   * test a better depth model or an MPI cue for large moves;
   * collect the controlled dataset (`DATASET_PROTOCOL.md`) for confirmatory testing, with this analysis plan
     frozen in advance.
+
+## 9. Amendment 1: uncertainty calibration (post hoc, exploratory)
+
+* Spec: PREREGISTRATION.md, Amendment 1. Its commit precedes the results.
+* Script: `experiments/v2/calibrate_uncertainty.py`. Outputs: `experiments/v2/results/phase5_calibration/`.
+* Point predictions are unchanged (E12, mean |Δlog s| 0.243). Calibrators were fitted on inner out-of-fold
+  residuals only.
+
+| | 80 % cov. | 95 % cov. | width 80 % | width 95 % | NLL | AURC | risk @ 50 % |
+|---|---|---|---|---|---|---|---|
+| U0 raw posterior sd (Phase 5) | 0.57 | 0.72 | 0.39 | 0.60 | 4.71 | 0.258 | 0.227 |
+| U1 learned variance model | **0.78** | 0.88 | 0.89 | 1.36 | 6.04 | 0.237 | 0.220 |
+| U2 normalised conformal | **0.77** | **0.88** | 0.86 | 1.51 | — | (as U1) | (as U1) |
+| reference: random order | | | | | | 0.243 | |
+| reference: oracle order | | | | | | 0.085 | |
+
+Widths are in log units. AURC U1 − U0 = −0.021 [−0.077, +0.037].
+
+### Findings
+
+1. **Coverage is largely fixed at 80 %** (0.57 → 0.77–0.78). It is **still short at 95 %** (0.72 → 0.88). The honest
+   intervals are wide: a 95 % interval spans 1.4–1.5 log units, about ×4.
+2. **The ranking is not fixed.** The Spearman correlation between |e| and the predicted sd is 0.058 (U0) and 0.054
+   (U1). U0's AURC was slightly *worse* than random ordering. U1 is about the same as random, and its improvement
+   over U0 has a CI that includes 0. **On ReS, no inference-time feature tried here predicts which moves will
+   fail**, so abstention cannot raise accuracy.
+3. U1's NLL is worse than U0's even though its coverage is better. Five moves account for 94 % of its summed NLL:
+   the log-linear variance model extrapolates to sd = 0.011 for some moves that have large errors (|z| up to 42).
+   Heavy-tailed residuals break the Gaussian likelihood. The conformal interval (U2) does not depend on it.
+4. Interpretation: ReS errors are dominated by the depth compression that all cues share (FORMULATION §3), which
+   none of the per-move features can see. Better ranking needs an independent signal: a second depth model, an
+   MPI or a learned failure detector. More tuning of the variance model on ReS would only overfit.
+
+**Recommendation:** use U2 (conformal) intervals for reporting and in the frontend. Do not claim selective
+prediction or abstention gains. Re-test calibration on the new dataset.
