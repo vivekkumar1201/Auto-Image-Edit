@@ -58,13 +58,23 @@ def sam_model():
     return sam_model_registry["vit_t"](checkpoint=str(verified("mobile_sam.pt"))).eval()
 
 
-def extract_mask(image, box):
+def extract_mask(image, box=None, point=None):
     import numpy as np
     from mobile_sam import SamPredictor
     predictor = SamPredictor(sam_model())
     predictor.set_image(image, image_format="BGR")
-    masks, scores, _ = predictor.predict(box=np.array(box), multimask_output=False)
-    return masks[0].astype(np.uint8) * 255, float(scores[0])
+    if point is None:
+        masks, scores, _ = predictor.predict(box=np.asarray(box), multimask_output=False)
+        selected = 0
+    else:
+        masks, scores, _ = predictor.predict(point_coords=np.array([point]),
+                                             point_labels=np.array([1]), multimask_output=True)
+        areas = masks.mean(axis=(1, 2))
+        valid = np.flatnonzero(masks[:, point[1], point[0]] & (areas < 0.98))
+        if not len(valid):
+            raise ValueError("No separate object found. Try the center of the object or draw a box.")
+        selected = valid[np.argmax(scores[valid])]
+    return masks[selected].astype(np.uint8) * 255, float(scores[selected])
 
 
 @lru_cache(maxsize=2)
@@ -98,7 +108,11 @@ def clean_plate(image, mask):
     import numpy as np
     import torch
     h, w = mask.shape
-    hole = cv2.dilate(mask, np.ones((5, 5), np.uint8))
+    # Cover narrow boundary remnants around larger extractions before filling.
+    _, _, object_width, object_height = cv2.boundingRect(mask)
+    radius = max(2, min(12, round(.025*max(object_width, object_height))))
+    diameter = 2*radius + 1
+    hole = cv2.dilate(mask, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (diameter, diameter)))
     def tensor(array):
         padded = cv2.copyMakeBorder(array, 0, -h % 8, 0, -w % 8, cv2.BORDER_REPLICATE)
         return torch.from_numpy(padded.copy()).float() / 255.

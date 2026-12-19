@@ -2,13 +2,15 @@
 
 ## Relocation Studio
 
-The model-backed frontend processes one upright working photo (up to 1024 px on the long edge). Draw a box around one object, choose the indoor or outdoor metric model, click the destination surface and select **Process photo**. The supplied sample already has a box and destination. Click any stage thumbnail to inspect or save its output. **Place base** lets you drag the projected cutout on the clean plate. Releasing it applies depth-based occlusion and the optional approximate contact shadow.
+The model-backed frontend processes one upright working photo (up to 1024 px on the long edge). Import one RGB photo. In **Drag object to destination**, press on the object and release where its base should rest. On a touchscreen you can also tap the object and then tap its destination. The editor segments the object, predicts depth, fills its old location, scales the cutout and exports the composite. You can use **Draw box** for a more precise selection. The manual inputs are the object and destination gestures. No mask, clean plate, depth file, measurements or training are required. The supplied sample already has a box and destination. Click any stage thumbnail to inspect or save its output. **Place base** lets you drag the projected cutout on the clean plate. Releasing it applies depth-based occlusion and the optional approximate contact shadow.
+
+![Original and automatically relocated object from one RGB photo](single-photo-example.jpg)
 
 | Stage | Processing | Available output |
 | --- | --- | --- |
-| Selection | MobileSAM TinyViT with a box prompt | Binary mask and transparent PNG cutout |
+| Selection | MobileSAM TinyViT with a point or box prompt | Binary mask and transparent PNG cutout |
 | Scene depth | Depth Anything V2 Small metric, indoor or outdoor | Depth heatmap and aligned float32 array in estimated meters |
-| Removal | Big-LaMa over a dilated source mask | Inpainted clean plate |
+| Removal | Big-LaMa over a size-adaptive dilated source mask | Inpainted clean plate |
 | Placement | Source/target support-depth ratio about the bottom-center anchor | Projected footprint, direction, estimated distances and scale |
 | Compositing | Depth comparison with nearer scene pixels, optional soft contact ellipse, alpha blending | Visibility map, shadow opacity and final PNG |
 
@@ -28,9 +30,9 @@ python studio.py
 
 Open `http://127.0.0.1:3000` on the machine running the server. The four model files occupy about 424 MiB. Set `RELOCATION_MODELS` before both setup and launch to override the default cache directory. Checkpoints are downloaded once, verified against pinned SHA-256 digests and run locally. The development server keeps the four most recently used runs in RAM. Save outputs before restarting. For this prepared cloud instance, run `RELOCATION_MODELS=/workspace/models /workspace/pipeline-env/bin/python studio.py` from the repository root.
 
-To verify the real checkpoints on a fresh installation, run `python check_studio.py`. It checks both metric depth models, the mask and cutout, source filling, depth export, placement and compositing. Run `python -m unittest -v` for the four fast geometry tests.
+To verify the real checkpoints on a fresh installation, run `python check_studio.py`. It checks both metric depth models, the mask and cutout, source filling, depth export, placement and compositing. Run `python -m unittest -v` for the geometry and support-selection tests.
 
-The 500 × 500 sample produced an estimated 8.57 m source and 6.10 m destination at pixel (156, 443), giving 1.405× scale. These are model predictions. The support sampler assumes the selected object's bounding-box base rests on a visible surface. A mixed or missing depth patch can reject a move. Refine the box or move the target to clear ground. Large scale changes magnify existing pixels. Inpainting can miss cast shadows outside the removal mask. The shadow control approximates contact darkening. It does not estimate scene illumination.
+The 500 × 500 sample produced an estimated 8.57 m source and 6.10 m destination at pixel (156, 443), giving 1.405× scale. These are model predictions. The support sampler assumes the selected object's bounding-box base rests on a visible surface. The editor samples below the source contact and can use consistent depth inside the bottom of a cropped object. At the destination it checks the local depth against inverse-depth planes fitted to connected regions on either side. If the local patch fails or supported depths differ by more than 25%, the editor asks for a tap on a nearby visible part of the intended surface and projects that surface back to the original drop point. This is a geometric heuristic. A wide obstruction can hide every alternative surface. Large scale changes magnify existing pixels. Inpainting can miss cast shadows outside the removal mask. The shadow control approximates contact darkening. It does not estimate scene illumination.
 
 Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) via the [Depths-CPP metric ONNX exports](https://github.com/Geekgineer/Depths-CPP), and [LaMa](https://github.com/advimman/lama) via the [Big-LaMa TorchScript release](https://github.com/Sanster/models/releases/tag/add_big_lama). The sample photograph comes from the [Torchvision example gallery](https://github.com/pytorch/vision/blob/4174d08e42fb04453a373a1208bb086913347adf/gallery/assets/dog1.jpg).
 

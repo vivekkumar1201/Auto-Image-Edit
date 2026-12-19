@@ -12,7 +12,8 @@ from flask import Flask, abort, jsonify, request, send_file
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
-from relocate import render_move, support_depth
+from placement import SurfaceChoice, placement_geometry
+from relocate import render_move
 from studio_models import clean_plate, estimate_depth, extract_mask
 
 app = Flask(__name__, static_folder="studio_assets", static_url_path="/assets")
@@ -25,6 +26,8 @@ lock = RLock()
 
 @app.errorhandler(Exception)
 def failure(error):
+    if isinstance(error, SurfaceChoice):
+        return jsonify(error=str(error), needsReference=True), 422
     if isinstance(error, HTTPException):
         return jsonify(error=error.description), error.code
     if isinstance(error, (ValueError, UnidentifiedImageError)):
@@ -85,10 +88,14 @@ def process(key, stage):
         started = time.monotonic()
         stats = {}
         if stage == "mask":
-            box = coords(args.get("box"), 4, image.shape)
-            if box[2] <= box[0] or box[3] <= box[1]:
-                abort(400, "Draw a box around the object")
-            mask, score = extract_mask(image, box)
+            if "point" in args:
+                point = coords(args["point"], 2, image.shape)
+                mask, score = extract_mask(image, point=point)
+            else:
+                box = coords(args.get("box"), 4, image.shape)
+                if box[2] <= box[0] or box[3] <= box[1]:
+                    abort(400, "Draw a box around the object")
+                mask, score = extract_mask(image, box=box)
             if not mask.any() or mask.all():
                 abort(400, "No distinct object found. Try a tighter selection.")
             run.clear()
@@ -113,22 +120,18 @@ def process(key, stage):
                 abort(409, "Segment the object first")
             run["plate"] = clean_plate(image, run["mask"])
             outputs = ["plate"]
-        elif stage == "preview":
-            if not {"mask", "meters"} <= run.keys():
-                abort(409, "Process the photo first")
-            target = coords(args.get("target"), 2, image.shape)
-            x, y, w, h = cv2.boundingRect(run["mask"])
-            source = (x + w//2, y+h-1)
-            z_source = support_depth(run["meters"], run["mask"], *source)
-            z_target = support_depth(run["meters"], run["mask"], *target)
-            return jsonify(scale=z_source/z_target, source=source)
-        elif stage == "place":
+        elif stage in ("preview", "place"):
             if not {"plate", "meters", "mask"} <= run.keys():
                 abort(409, "Process the photo first")
             target = coords(args.get("target"), 2, image.shape)
+            reference = coords(args["reference"], 2, image.shape) if args.get("reference") is not None else None
             depth, mask = run["meters"], run["mask"]
+            source, source_z, target_z, method = placement_geometry(depth, mask, target, reference)
+            if stage == "preview":
+                return jsonify(scale=source_z/target_z, source=source)
             result, scale, footprint, visible, source = render_move(
-                image, mask, target, depth=depth, background=run["plate"])
+                image, mask, target, depth=depth, background=run["plate"],
+                contact_depths=(source_z, target_z))
             placement = run["plate"].copy()
             placement[footprint > 0.5] = (135, 235, 165)
             cv2.arrowedLine(placement, source, tuple(target), (245, 245, 245), 2)
@@ -141,11 +144,10 @@ def process(key, stage):
                 axes = (max(1, round(w*scale*0.32)), max(1, round(h*scale*0.025)))
                 cv2.ellipse(shadow, tuple(target), axes, 0, 0, 360, 0.28, -1)
                 shadow = cv2.GaussianBlur(shadow, (0, 0), max(1, axes[1]*0.7))
-                shadow *= (1-visible) * ((depth >= 0.95*support_depth(depth, mask, *target)) | (mask > 0))
+                shadow *= (1-visible) * ((depth >= 0.95*target_z) | (mask > 0))
                 result = np.rint(result*(1-shadow[:, :, None])).astype(np.uint8)
             run.update(placement=placement, visibility=visibility, shadow=(255*shadow).astype(np.uint8), final=result)
-            stats.update(scale=scale, sourceDepth=support_depth(depth, mask, *source),
-                         targetDepth=support_depth(depth, mask, *target))
+            stats.update(scale=scale, sourceDepth=source_z, targetDepth=target_z, support=method)
             outputs = ["placement", "visibility", "shadow", "final"]
         else:
             abort(404)

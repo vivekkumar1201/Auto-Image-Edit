@@ -27,7 +27,7 @@ def support_depth(depth, removed, x, y):
     return float(np.median(samples))
 
 
-def render_move(image, mask, target, *, horizon=None, depth=None, background=None):
+def render_move(image, mask, target, *, horizon=None, depth=None, background=None, contact_depths=None):
     height, width = image.shape[:2]
     if mask.shape != (height, width) or not mask.any() or mask.all():
         raise ValueError("Supply a nonempty object mask with visible background at image resolution")
@@ -41,8 +41,13 @@ def render_move(image, mask, target, *, horizon=None, depth=None, background=Non
     if depth is not None:
         if depth.shape != mask.shape:
             raise ValueError("Depth must match image height and width")
-        source_z = support_depth(depth, mask, sx, sy)
-        target_z = support_depth(depth, mask, tx, ty)
+        if contact_depths is None:
+            source_z = support_depth(depth, mask, sx, sy)
+            target_z = support_depth(depth, mask, tx, ty)
+        else:
+            source_z, target_z = contact_depths
+            if not np.isfinite(contact_depths).all() or min(contact_depths) <= 0:
+                raise ValueError("Contact depths must be finite and positive")
         scale = source_z / target_z
     else:
         if not np.isfinite(horizon) or min(sy, ty) <= horizon:
