@@ -17,5 +17,8 @@ Legend: ✅ done · ◐ partial · — not started · ⛔ blocked (reason given)
 | Phase 4: hypotheses H1/H2_k (`translation_v2/hypotheses.py`) | ✅ | ✅ | ✅ synthetic; extracted on 162 ReS moves (H3 on 144) | ◐ smoke only; H3 hurts fusion (negative) | Gate H3 by surface compatibility |
 | Phase 4: σ models, Bayesian inversion, fusion, abstention (`translation_v2/`) | ✅ | ✅ | ✅ synthetic + harness tests (`test_v2_harness.py`) | ◐ smoke run (see `docs/v2/PHASE4_IMPLEMENTATION.md`) | Formal pre-registered evaluation = Phase 5 |
 | Stage D joint segmentation (MobileSAM candidates) | ✅ | ◐ MobileSAM installed, box-prompt smoke IoU 0.89 (boxes from annotations) | — | — | Implement click → candidates → joint selection |
-| Phases 5–8 | ✅ | — | — | — | Phase 5 next |
+| Phase 5: pre-registered ReS evaluation (E0–E7, E9, E10, E12; strata; protocol B; calibration; latency) | ✅ `docs/v2/PREREGISTRATION.md` | ✅ `experiments/v2/phase5.py` | ✅ harness tests | ✅ `docs/v2/PHASE5_RESULTS.md`: primary E12 − E2 = −0.019 [−0.044, +0.005], not significant | Variance calibration; large enlargements; confirmatory data |
+| E8 depth-layer reprojection, E11 joint segmentation | ✅ | — | — | not run | Implement (Stage D/E) |
+| Dataset enhancement | ✅ `docs/v2/DATASET_PROTOCOL.md` (design, power-based size) | — | — | — | Capture pilot; survey public datasets |
+| Phases 6–8 | ✅ | — | — | — | Phase 6 needs the user's Mac |
 | Apple M4 Pro measurements | ✅ | — | — | ⛔ | Must run on the user's Mac |

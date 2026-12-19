@@ -1,0 +1,9 @@
+{
+ "machine": "x86_64",
+ "cpu_note": "cloud Linux container, not Apple Silicon",
+ "generate_ms_median": 9.39106450002214,
+ "generate_ms_p95": 12.96056890000159,
+ "fuse_ms_median": 0.13756249998664316,
+ "fuse_ms_p95": 0.18071879998728946,
+ "excluded": "depth network, GeoCalib and segmentation inference"
+}
