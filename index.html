@@ -1,0 +1,177 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perspective drag lab</title>
+<style>
+body{background:#10232a;color:#effaf7;font:16px system-ui;margin:4% auto;padding:0 4%;max-width:960px}
+header,section{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+h1{letter-spacing:-1px;font-size:28px}output{font: bold 24px monospace;color:#99efce}
+canvas{width:100%;touch-action:none;cursor:crosshair;border-radius:12px;margin:18px 0}
+button,label{background:#25414a;padding:10px 14px;border:none;border-radius:8px;font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.45}input{accent-color:#82ebbf;vertical-align:middle}p{line-height:1.5;color:#bdd4d6}
+</style>
+<header><h1>Perspective drag lab</h1><output></output></header>
+<section><label>Load photo<input hidden type=file accept="image/*"></label>
+<button id="finish" disabled>Close outline</button><button id="reset">Reset</button>
+<button id="demo">Court demo</button></section>
+<canvas width="960" height="540"></canvas>
+<section><label><input type=checkbox checked> Auto scale</label>
+<label>Horizon <input type=range min=0 max=99 value=20></label>
+<button id="undo">Undo point</button></section>
+<p></p>
+<script>
+const find = selector => document.querySelector(selector)
+const canvas = find('canvas'), ctx = canvas.getContext('2d')
+const horizon = find('[type=range]'), auto = find('[type=checkbox]')
+let photo, points, layer, source, target, offset
+function court(){
+  ctx.fillStyle='#264850'
+  ctx.fillRect(0,0,960,540)
+  ctx.fillStyle='#ba875b'
+  ctx.fillRect(0,144,960,396)
+  ctx.strokeStyle='#e6b986'
+  ctx.lineWidth=2
+  ctx.beginPath()
+  for(let x=-6000;x<=7000;x+=120){
+    ctx.moveTo(480+(x-480)/12,144)
+    ctx.lineTo(x,540)
+  }
+  for(let z=2;z<=24;z++){
+    const y=108+864/z
+    ctx.moveTo(0,y)
+    ctx.lineTo(960,y)
+  }
+  ctx.stroke()
+  ctx.strokeStyle='#fff4dd'
+  ctx.lineWidth=5
+  ctx.beginPath()
+  ctx.moveTo(160,540)
+  ctx.lineTo(400,216)
+  ctx.lineTo(560,216)
+  ctx.lineTo(800,540)
+  ctx.stroke()
+}
+function reset(){
+  points=[]
+  offset=null
+  layer=null
+  canvas.width=photo?.naturalWidth || 960
+  canvas.height=photo?.naturalHeight || 540
+  if(!photo){
+    horizon.value=20
+    layer=document.createElement('canvas')
+    layer.width=layer.height=48
+    const brush=layer.getContext('2d')
+    const color=brush.createRadialGradient(16,12,2,24,24,24)
+    color.addColorStop(0,'#ffac44')
+    color.addColorStop(1,'#c34212')
+    brush.fillStyle=color
+    brush.strokeStyle='#431e10'
+    brush.lineWidth=2
+    brush.beginPath()
+    brush.arc(24,24,23,0,2*Math.PI)
+    brush.fill()
+    brush.stroke()
+    brush.clip()
+    brush.beginPath()
+    brush.ellipse(24,24,11,24,0,0,2*Math.PI)
+    brush.moveTo(0,24)
+    brush.lineTo(48,24)
+    brush.moveTo(24,0)
+    brush.lineTo(24,48)
+    brush.stroke()
+    source=target={x:480,y:216}
+  }
+  render()
+}
+function getHorizon(){return canvas.height*horizon.value/100}
+function scale(){
+  if(!auto.checked || source.y<=getHorizon() || target.y<=getHorizon()) return 1
+  return (target.y-getHorizon())/(source.y-getHorizon())
+}
+function render(){
+  const {width,height}=canvas
+  if(photo) ctx.drawImage(photo,0,0)
+  else court()
+  ctx.strokeStyle='#92ffe0'
+  ctx.lineWidth=width/480
+  ctx.setLineDash([width/70,width/120])
+  ctx.beginPath()
+  ctx.moveTo(0,getHorizon())
+  ctx.lineTo(width,getHorizon())
+  ctx.stroke()
+  ctx.setLineDash([])
+  find('#finish').disabled=points.length<3 || !!layer
+  find('#undo').disabled=!points.length || !!layer
+  if(!layer){
+    ctx.beginPath()
+    for(const p of points){
+      ctx.lineTo(p.x,p.y)
+      ctx.fillStyle='#92ffe0'
+      ctx.fillRect(p.x-2,p.y-2,5,5)
+    }
+    ctx.stroke()
+    find('output').value=points.length+' points'
+    find('p').textContent='Tap around the object, including its base. Close the outline. Set the dashed line at the scene horizon. Use a level camera and a flat floor.'
+    return
+  }
+  const ratio=scale(), w=layer.width*ratio, h=layer.height*ratio
+  ctx.drawImage(layer,target.x-w/2,target.y-h,w,h)
+  const invalid=auto.checked && Math.min(source.y,target.y)<=getHorizon()
+  find('output').value=ratio.toFixed(2)+'× · '+Math.round(w)+' px'
+  find('p').textContent=invalid ? 'Place both contact points below the horizon to enable scaling.' :
+    'Tap the floor to place the base, or drag the object. Toggle Auto scale to compare.'+
+    (photo?' Photo mode copies the selection. The source stays visible for comparison.':' The ball starts at 8 m. A point twice as far below the horizon corresponds to 4 m.')
+}
+find('#finish').onclick=()=>{
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y)
+  const left=Math.floor(Math.min(...xs)), top=Math.floor(Math.min(...ys))
+  const w=Math.ceil(Math.max(...xs))-left, h=Math.ceil(Math.max(...ys))-top
+  if(!w || !h) return
+  layer=document.createElement('canvas')
+  layer.width=w
+  layer.height=h
+  const brush=layer.getContext('2d')
+  brush.beginPath()
+  for(const p of points) brush.lineTo(p.x-left,p.y-top)
+  brush.closePath()
+  brush.clip()
+  brush.drawImage(photo,-left,-top)
+  source=target={x:left+w/2,y:top+h}
+  render()
+}
+function position(event){
+  const box=canvas.getBoundingClientRect()
+  return {x:(event.clientX-box.left)*canvas.width/box.width,y:(event.clientY-box.top)*canvas.height/box.height}
+}
+canvas.onpointerdown=e=>{
+  const p=position(e)
+  if(!layer){points.push(p);render();return}
+  canvas.setPointerCapture(e.pointerId)
+  const dx=p.x-target.x, dy=p.y-target.y
+  const inside=Math.abs(dx)<=layer.width*scale()/2 && dy<=0 && dy>=-layer.height*scale()
+  offset=inside?{x:dx,y:dy}:{x:0,y:0}
+  if(!inside) target=p
+  render()
+}
+canvas.onpointermove=e=>{
+  if(!offset || !canvas.hasPointerCapture(e.pointerId)) return
+  const p=position(e)
+  target={x:p.x-offset.x,y:p.y-offset.y}
+  render()
+}
+canvas.onlostpointercapture=()=>{offset=null}
+find('#undo').onclick=()=>{points.pop();render()}
+find('#reset').onclick=reset
+find('#demo').onclick=()=>{photo=null;reset()}
+auto.onchange=horizon.oninput=render
+find('[type=file]').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file) return
+  const image=new Image()
+  image.src=URL.createObjectURL(file)
+  try{await image.decode();photo=image;reset()}
+  catch{find('p').textContent='Unable to decode this photo.'}
+  finally{URL.revokeObjectURL(image.src);e.target.value=''}
+}
+reset()
+</script>
