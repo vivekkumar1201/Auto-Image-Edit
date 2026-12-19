@@ -19,7 +19,8 @@ unless it says otherwise. The Mac commands in §6 produce the Apple Silicon repo
 * The pretrained networks are frozen. The translation and reliability components are trained separately
   (`experiments/v2/fit_artifact.py` → `studio_assets/v2_estimator.json`, 10 KB JSON, no pickle).
 * The deployed estimator was refitted under Amendment 2 (`PHASE5_RESULTS.md` §11). It is now configuration c1
-  (H1 and H2, gain fixed at 1, identity d0 = 0.05, pair-split conformal calibration), chosen by nested selection
+  (H1 and H2, gain fixed at 1, identity d0 = 0.05). Since Amendment 3 its interval has a constant width: ŷ ± 0.38
+  at 80 % (×2.14 overall) and ± 0.84 at 95 %, from the leave-one-fold-out residuals (`fit_artifact.py --constant-interval`), chosen by nested selection
   over all 162 moves: 0.2416 vs 0.2422 for c3. The registered version was c3 (0.2414 vs 0.2415 for c1) and is kept in
   `experiments/v2/results/v2_estimator_registered.json`. Accuracy should be quoted from Phase 5 (cross-validated),
   never from fitting on ReS.

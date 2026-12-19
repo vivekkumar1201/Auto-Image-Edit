@@ -23,6 +23,7 @@ presentation only. None of its numbers, and none of its text, appear here.
 * **Amendment 3 (Section VII-G).** The learned-variance conformal interval is compared with a constant-width one over
   100 pair splits. The constant width is narrower in all 100 at similar coverage. The abstract, contributions,
   discussion and conclusion now say that the learned uncertainty adds nothing on ReS.
+* **Deployed interval.** It is now constant width (Section VI), and Figure 1 was redrawn with it.
 * **Appendix A.** The first extraction command now passes `--registered`, so it no longer overwrites the registered
   hypotheses with the amended features. The Amendment 3 command was added.
 

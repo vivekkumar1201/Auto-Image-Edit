@@ -264,4 +264,5 @@ The table covers 100 random pair-to-half assignments, on the Amendment 2 "both" 
 * U2's width exceeds 3 log units in 45 assignments, because the log-linear variance model extrapolates.
 * **The pre-specified decision rule is met.** On ReS the learned uncertainty does not improve on a constant-width
   interval.
-* The deployed app still uses U2. Switching it to a constant width is a separate decision and has not been made.
+* **Decision (19 December 2026, by the author):** the deployed app now uses U3-all, a constant-width interval:
+  ŷ ± 0.38 at 80 % and ŷ ± 0.84 at 95 % (`studio_assets/v2_estimator.json`, `fit_artifact.py --constant-interval`).

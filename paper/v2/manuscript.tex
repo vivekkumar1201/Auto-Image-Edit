@@ -366,7 +366,8 @@ The networks are frozen; only the reliability, prior and calibration models are 
 split, nested leave-one-fold-out cross-validation chooses among six pre-registered configurations
 (Table~\ref{tab:cands}) by mean absolute log error. The deployed model repeats this selection on all 162 moves; it
 chose configuration c3 (0.2414 against 0.2415 for c1) in the registered version and c1 (0.2416 against 0.2422 for
-c3) after Amendment 2, and is stored as a 10\,KB JSON file. It has no held-out accuracy
+c3) after Amendment 2, and is stored as a 10\,KB JSON file. Following Amendment 3, its interval is the constant-width
+conformal interval, $\hat y\pm0.38$ at 80\,\%, computed from the leave-one-fold-out residuals of all 162 moves. It has no held-out accuracy
 of its own: accuracy is quoted from the cross-validated evaluation only. Fitting and evaluation run on a CPU in
 minutes; all timings in this paper were measured on a cloud Linux x86\_64 CPU.
 
