@@ -37,6 +37,13 @@ python experiments/v2/amendment2.py
 ```
 
 ```bash
+python experiments/v2/amendment3.py
+```
+
+To regenerate the registered hypotheses, run `extract.py --registered`. Without that flag it writes the Amendment 2
+features.
+
+```bash
 python experiments/v2/paper_tables.py
 ```
 

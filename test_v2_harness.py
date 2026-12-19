@@ -156,3 +156,13 @@ def test_paper_tables_reproduce(tmp_path):
     paper_tables.main(ROOT / "experiments/v2/results/phase5/predictions.csv", tmp_path)
     for name in ("paired.csv", "magnitude.csv", "subgroups.csv", "typical.json"):
         assert (tmp_path / name).read_bytes() == (ROOT / "experiments/v2/results/paper_tables" / name).read_bytes(), name
+
+
+def test_amendment3_reproduces(tmp_path):
+    # Amendment 3 summary (learned vs constant-width intervals, 100 assignments) regenerates exactly.
+    import json, sys
+    sys.path.insert(0, str(ROOT / "experiments/v2"))
+    import amendment3
+    amendment3.main(tmp_path)
+    assert json.loads((tmp_path / "summary.json").read_text()) == \
+        json.loads((ROOT / "experiments/v2/results/amendment3/summary.json").read_text())

@@ -95,7 +95,8 @@ M4 Pro still has to be measured (`--depth-int8`).
 ## 5. Known issue: RANSAC instability
 
 Phase 5 was re-run with four other seed schemes (outputs in `experiments/v2/results/seed_robustness/`): the app's
-drop-point seed, and fixed seeds 0, 1, 2.
+drop-point seed, and fixed seeds 0, 1, 2. These runs used the registered hypothesis features: to reproduce them, run `extract.py` with `--seed-mode`
+and `--registered`.
 
 | Seed scheme | E12 mean \|Δlog s\| | E12 − E2 (95 % CI) |
 |---|---|---|
