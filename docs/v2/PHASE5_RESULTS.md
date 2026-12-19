@@ -244,3 +244,25 @@ error, residual variation for 49.7 % and mean bias for 2.7 %.
 
 **Deployed estimator.** It was refitted with Amendment 2 (`fit_artifact.py --amendment2`). It now chooses c1
 (0.2416 vs 0.2422 for c3). The registered artefact is kept as `experiments/v2/results/v2_estimator_registered.json`.
+
+## 12. Amendment 3: learned versus constant-width intervals (post hoc, exploratory)
+
+Specification: `docs/v2/PREREGISTRATION.md`, Amendment 3, committed before the run. Script:
+`experiments/v2/amendment3.py`. Output: `experiments/v2/results/amendment3/`. A second external review reported the
+effect; this is an independent check.
+
+The table covers 100 random pair-to-half assignments, on the Amendment 2 "both" variant:
+
+| Interval | 95 % coverage, median (range) | 95 % mean log width, median (range) | 80 % coverage | 80 % width |
+|---|---|---|---|---|
+| U2: learned σ̂, split conformal | 0.944 (0.895–0.988) | 2.94 (1.95–3010) | 0.802 | 1.01 |
+| U3-half: constant width, same scoring half | 0.957 (0.920–0.969) | 1.79 (1.36–2.03) | 0.809 | 0.76 |
+| U3-all: constant width, all inner residuals | 0.957 | 1.78 | 0.809 | 0.75 |
+
+* U3-half is narrower than U2 in 100 of 100 assignments at 95 % (98 at 80 %). Its coverage is at least U2's in 76
+  (64 at 80 %).
+* U2's width exceeds 3 log units in 45 assignments, because the log-linear variance model extrapolates.
+* **The pre-specified decision rule is met.** On ReS the learned uncertainty does not improve on a constant-width
+  interval.
+* **Decision (19 December 2026, by the author):** the deployed app now uses U3-all, a constant-width interval:
+  ŷ ± 0.38 at 80 % and ŷ ± 0.84 at 95 % (`studio_assets/v2_estimator.json`, `fit_artifact.py --constant-interval`).

@@ -186,3 +186,36 @@ record.
 * The identity test (q = c on all 162 moves) and a one-pixel continuity test are run with the deployed estimator.
 * Amendment 1's coverage and width are reported under A2.3.
 * Script: `experiments/v2/amendment2.py`. Outputs: `results/amendment2/`.
+
+### Amendment 3 (2026-12-19): uncertainty against a constant-width baseline. Post hoc, exploratory.
+
+A second external review (of commit `9f1ed43`) reported that, over 100 pair-grouped calibration assignments, a
+constant-width interval was narrower than the learned interval in all 100 at similar coverage. This amendment
+specifies how that claim is checked here. It was written and committed before the analysis was run.
+
+**Fixed inputs.** The Amendment 2 "both" variant: `results/hypotheses_res_h3_a2.json`, identity d0 = 0.05, and the
+configurations that nested selection chose per outer fold (`results/amendment2/selection.json`). Inner out-of-fold
+residuals are computed per outer training set exactly as in Amendment 1. The outer fold is never used.
+
+**Methods compared** (nominal 80 % and 95 %):
+* **U2:** Amendment 2's pair-split conformal interval. The learned σ̂ is fitted on one half of the pairs, and the
+  normalised scores |e|/σ̂ come from the other half.
+* **U3-half:** a constant-width conformal interval ŷ ± q, where q is the conformal quantile of |e| on the same
+  scoring half. This uses the same scoring data as U2.
+* **U3-all:** the same, but with q taken over all inner residuals. Nothing is fitted, so no split is needed.
+
+**Assignments.** Assignment 0 is Amendment 2's alternation of sorted pair ids. Assignments 1–100 use a random
+permutation of the pair ids (numpy default_rng(seed), seeds 1–100) before alternating.
+
+**Reported:**
+* median and range of coverage and of mean log width for each method over assignments 1–100;
+* the number of assignments in which U3 is narrower than U2, and in which its coverage is at least U2's;
+* assignment 0 on its own;
+* the number of assignments in which U2's mean width exceeds 3 log units (instability).
+
+**Decision rule.** If U3-half is narrower than U2 in at least 50 of 100 assignments, with median coverage no more than
+1 point below U2's, the paper and documentation state that the learned uncertainty does not improve on a constant-width
+interval on ReS. The title's claim of "reliability-aware" estimation is then qualified accordingly. Changing the
+deployed interval is a separate decision.
+
+Script: `experiments/v2/amendment3.py`. Output: `results/amendment3/`.

@@ -96,6 +96,7 @@ def test_artifact_matches_refit_on_records():
         recs = p5.load(ROOT / "experiments/v2/results" / hyp)
         a = json.loads(path.read_text())
         assert a.get("amendment2", False) == (path == ARTIFACT)
+        assert (a["calibrator"].get("mode", "learned") == "constant") == (path == ARTIFACT)
         saved = Estimator.from_dict(a["estimator"])
         fresh = Estimator(cands[a["config_name"]]).fit([(r["hyps"], r["ctx"], r["y"]) for r in recs])
         for r in recs[:40]:
@@ -156,3 +157,28 @@ def test_paper_tables_reproduce(tmp_path):
     paper_tables.main(ROOT / "experiments/v2/results/phase5/predictions.csv", tmp_path)
     for name in ("paired.csv", "magnitude.csv", "subgroups.csv", "typical.json"):
         assert (tmp_path / name).read_bytes() == (ROOT / "experiments/v2/results/paper_tables" / name).read_bytes(), name
+
+
+def test_amendment3_reproduces(tmp_path):
+    # Amendment 3 summary (learned vs constant-width intervals, 100 assignments) regenerates exactly.
+    import json, sys
+    sys.path.insert(0, str(ROOT / "experiments/v2"))
+    import amendment3
+    amendment3.main(tmp_path)
+    assert json.loads((tmp_path / "summary.json").read_text()) == \
+        json.loads((ROOT / "experiments/v2/results/amendment3/summary.json").read_text())
+
+
+def test_constant_interval_matches_amendment3():
+    # The deployed interval is Amendment 3's U3-all: q is the conformal quantile of |e| over the leave-one-fold-out
+    # residuals, the same width for every drag.
+    import json
+    import numpy as np
+    from ondevice.pipeline import ARTIFACT
+    from translation_v2.calibration import Calibrator
+    c = Calibrator.from_dict(json.loads(ARTIFACT.read_text())["calibrator"])
+    assert c.mode == "constant" and c.model is None and len(c.scores) == 162
+    lo1, hi1 = c.interval(0.0, np.zeros(9), 0.2); lo2, hi2 = c.interval(0.5, np.ones(9), 0.2)
+    assert np.isclose(hi1 - lo1, hi2 - lo2) and np.isclose(hi1 - lo1, 2 * c.quantile(0.2))
+    r = Calibrator(mode="constant").fit(np.zeros((9, 3)), np.arange(9) - 4.0)
+    assert Calibrator.from_dict(r.to_dict()).quantile(0.2) == r.quantile(0.2)

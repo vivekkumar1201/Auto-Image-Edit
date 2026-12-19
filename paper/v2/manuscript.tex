@@ -24,7 +24,7 @@ Pre-registered Evaluation and Negative Results}
 
 \author{{[Author Name(s)]}\\ {[Affiliation(s)]}\\ to be completed}
 
-\markboth{Draft V2.2, 19 December 2026}{Reliability-Aware Multi-Hypothesis Scale Estimation for Object Relocation}
+\markboth{Draft V2.3, 19 December 2026}{Reliability-Aware Multi-Hypothesis Scale Estimation for Object Relocation}
 
 \maketitle
 
@@ -45,10 +45,11 @@ log-scale error, $0.243$, but does not significantly improve on a fitted depth-o
 $-0.019$, CI $[-0.044, +0.005]$. The result depends on the plane-fitting seed ($0.243$--$0.256$). Every automatic
 method fails on large changes: moves that shrink an object below $0.67\times$ are overestimated by $+0.45$ in log
 scale and moves that enlarge it beyond $1.5\times$ are underestimated by $-0.52$. Raw intervals under-cover (nominal
-95\,\% $\rightarrow$ 72\,\%); split-conformal calibration with disjoint fitting and scoring sets reaches 95\,\%,
-with intervals that span a factor of about nine, and no feature we tried ranks errors, so abstention brings no gain. A
-post hoc amendment corrects three implementation defects found by an external review; it changes the mean error by
-less than $0.001$. When the user's foreground intent is known, a constant prior beats every automatic method.
+95\,\% $\rightarrow$ 72\,\%). Split-conformal calibration reaches nominal coverage, but over 100 pair-grouped
+calibration splits a constant-width conformal interval is narrower than the learned-variance interval in all 100 at
+similar coverage, and no feature we tried ranks errors: on ReS the learned uncertainty adds nothing, and abstention
+brings no gain. Post hoc amendments correct three implementation defects found by external review; they change the
+mean error by less than $0.001$. When the user's foreground intent is known, a constant prior beats every automatic method.
 The per-drag preview path costs 6.4\,ms on a laptop-class x86 CPU; no Apple Silicon measurement was made.
 \end{abstract}
 
@@ -96,7 +97,7 @@ support-plane and horizon rules estimate the same vanishing line, and a first-or
 which accounts for about half of the raw depth-ratio error, and rejects error accumulation along the drag
 (Section~\ref{sec:compression}). (3)~A
 reliability-aware multi-hypothesis estimator with compatibility-clustered fusion, retained alternatives and conformal
-intervals, whose pretrained networks are frozen and whose interactive path runs in milliseconds on a CPU
+intervals (whose learned width does not beat a constant width on ReS), whose pretrained networks are frozen and whose interactive path runs in milliseconds on a CPU
 (Section~\ref{sec:method}). (4)~A pre-registered, pair-grouped evaluation of ten arms with paired confidence
 intervals, magnitude and subgroup analyses, protocol-separated results, seed-robustness, quantisation and runtime
 studies (Section~\ref{sec:exp}). It reports a non-significant primary result and several negative findings.
@@ -365,7 +366,8 @@ The networks are frozen; only the reliability, prior and calibration models are 
 split, nested leave-one-fold-out cross-validation chooses among six pre-registered configurations
 (Table~\ref{tab:cands}) by mean absolute log error. The deployed model repeats this selection on all 162 moves; it
 chose configuration c3 (0.2414 against 0.2415 for c1) in the registered version and c1 (0.2416 against 0.2422 for
-c3) after Amendment 2, and is stored as a 10\,KB JSON file. It has no held-out accuracy
+c3) after Amendment 2, and is stored as a 10\,KB JSON file. Following Amendment 3, its interval is the constant-width
+conformal interval, $\hat y\pm0.38$ at 80\,\%, computed from the leave-one-fold-out residuals of all 162 moves. It has no held-out accuracy
 of its own: accuracy is quoted from the cross-validated evaluation only. Fitting and evaluation run on a CPU in
 minutes; all timings in this paper were measured on a cloud Linux x86\_64 CPU.
 
@@ -566,8 +568,19 @@ The raw posterior intervals under-cover: nominal 80\,\% and 95\,\% intervals cov
 Conformal calibration as registered (Amendment 1) gives 77\,\% and 88\,\% (Fig.~\ref{fig:cal}a), with 95\,\% intervals
 that span a factor of about four. That procedure reused its residuals (Section~\ref{sec:method}); with disjoint fitting
 and scoring halves (Amendment 2) coverage is 77\,\% and 95\,\%, and 95\,\% intervals widen to a mean log width of
-$2.25$, a factor of about nine (Section~\ref{sec:amend2}). The predicted standard deviation barely ranks errors (Spearman 0.05), so the risk--coverage curve is flat
-and abstention brings no gain (Fig.~\ref{fig:cal}b). About half of the error is a compression shared by all cues, which
+$2.25$, a factor of about nine (Section~\ref{sec:amend2}). The predicted standard deviation barely ranks errors
+(Spearman 0.05), so the risk--coverage curve is flat and abstention brings no gain (Fig.~\ref{fig:cal}b).
+
+A third amendment, specified before it was run after an external reviewer reported the effect, compares the learned
+interval with a constant-width conformal interval $\hat y\pm q$, whose $q$ is the conformal quantile of $|e|$ on the
+same scoring half, over 100 random assignments of image pairs to the fitting and scoring halves. At 95\,\% the learned
+interval has median coverage 94.4\,\% (range 89.5--98.8) and median mean log width 2.94; the constant interval has
+95.7\,\% (92.0--96.9) and 1.79. The constant interval is narrower in all 100 assignments and covers at least as many
+moves in 76; at 80\,\% it is narrower in 98. The learned width is also unstable: it exceeds 3 log units in 45
+assignments and reaches 3010 in one, where the log-linear variance model extrapolates. Using all inner residuals for
+the constant interval, which needs no split, gives 95.7\,\% at width 1.78. On ReS, therefore, the learned variances
+are worse than a constant as interval estimates; whether they help inside the fusion, as weights, was not isolated by
+any registered comparison. About half of the error is a compression shared by all cues, which
 no per-move feature we computed can see.
 
 \begin{figure*}[t]\centering
@@ -686,8 +699,8 @@ analysis explains why depth-based scaling is biased towards no change at both en
 observation, and at this sample size the prior cannot pay for it. What helped is modest: fusing hypotheses with the
 gain fixed at one and per-type offsets and variances, while keeping incompatible surfaces apart. The gain appears where
 several surfaces compete and for moves away from the camera; it does not reach significance against a well-fitted
-depth-only model and is sensitive to RANSAC randomness. Uncertainty is the clearest negative: an independent signal is
-needed, such as a second depth model, a learned failure detector or measured geometry.
+depth-only model and is sensitive to RANSAC randomness. Uncertainty is the clearest negative: the learned interval width is worse than a constant
+width, and an independent signal is needed, such as a second depth model, a learned failure detector or measured geometry.
 
 The evaluation is small. ReS has 162 moves, 13 large enlargements and 26 large reductions, and was used during
 development; the confirmatory capture of Section~\ref{sec:data} is designed but not executed. Annotated masks are used
@@ -707,8 +720,8 @@ quantified depth-contrast compression, about half of the raw depth-ratio error o
 multi-hypothesis estimator under a pre-registered protocol. The estimator gives the lowest mean error among automatic
 methods (0.243) but does not significantly beat a fitted depth-only model ($-0.019$, CI $[-0.044,+0.005]$); its
 advantage lies in fewer large errors, on moves away from the camera and with several support surfaces. All automatic
-methods are biased towards no change, by about half a log unit for large reductions and enlargements, the uncertainty
-does not rank errors, and a known foreground intent is worth more than any geometric cue. Future work is to confirm or
+methods are biased towards no change, by about half a log unit for large reductions and enlargements, the learned
+uncertainty does not rank errors and gives wider intervals than a constant width, and a known foreground intent is worth more than any geometric cue. Future work is to confirm or
 refute these results on a powered, measured dataset with the frozen analysis plan, to replace RANSAC with deterministic
 plane extraction, to add an independent depth or failure signal for calibration, to implement and evaluate joint
 segmentation and depth-aware rendering, and to measure on the target laptop.
@@ -729,7 +742,7 @@ python experiments/v2/calibrate.py DATA $C \
     $R/geocalib_res.json
 python experiments/v2/extract.py DATA $C \
     $R/hypotheses_res_h3.json \
-    --horizons $R/geocalib_res.json
+    --horizons $R/geocalib_res.json --registered
 python experiments/v2/phase5.py \
     $R/hypotheses_res_h3.json $R/phase5 --cache $C
 python experiments/v2/calibrate_uncertainty.py \
@@ -743,6 +756,7 @@ python experiments/v2/fit_artifact.py \
     studio_assets/v2_estimator.json --amendment2
 python experiments/v2/amendment2.py \
     $R/amendment2 --cache $C
+python experiments/v2/amendment3.py $R/amendment3
 python experiments/v2/paper_tables.py
 python experiments/v2/model_params.py
 python paper/v2/figures/make_figures.py \

@@ -8,7 +8,7 @@ Move an object toward or away from the camera in a single photograph. Drag from 
 
 V2 studies whether an object's new size can be inferred automatically from a drag by combining monocular depth, support planes, the horizon and calibrated uncertainty. It runs on a CPU. Earlier versions below are kept unchanged.
 
-- **Manuscript (V2.2, IEEE format, with Amendment 2):** [PDF](paper/v2/manuscript.pdf) · [Word](paper/v2/manuscript.docx) · [LaTeX source](paper/v2/manuscript.tex) · [Overleaf ZIP](downloads/Object-Relocation-V2-Overleaf.zip) · [figures](paper/v2/figures/)
+- **Manuscript (V2.3, IEEE format, with Amendments 2 and 3):** [PDF](paper/v2/manuscript.pdf) · [Word](paper/v2/manuscript.docx) · [LaTeX source](paper/v2/manuscript.tex) · [Overleaf ZIP](downloads/Object-Relocation-V2-Overleaf.zip) · [figures](paper/v2/figures/)
 - **Documents:** [index](docs/v2/README.md) · [pre-registration](docs/v2/PREREGISTRATION.md) · [results](docs/v2/PHASE5_RESULTS.md) · [on-device](docs/v2/PHASE6_ONDEVICE.md) · [progress](docs/v2/PROGRESS.md)
 - **Code:** `geometry/` (support planes, horizon), `translation_v2/` (hypotheses, reliability, fusion, calibration), `ondevice/` (cached pipeline and benchmark), `experiments/v2/` (extraction and evaluation)
 

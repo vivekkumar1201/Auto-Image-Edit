@@ -1,6 +1,6 @@
 # V2 manuscript
 
-Version 2.2 (19 December 2026) adds the Amendment 2 corrections that followed an external review of V2.1 (see
+Version 2.3 (19 December 2026) adds Amendment 3 (see "Changes from V2.2"). Version 2.2 added the Amendment 2 corrections that followed an external review of V2.1 (see
 "Changes from V2.1" below). Version 2.1 uses the IEEE journal format and the paper structure of the reference manuscript the
 user supplied (a hybrid depth and 3D-aware portrait-rectification paper). That reference shaped the structure and
 presentation only. None of its numbers, and none of its text, appear here.
@@ -13,9 +13,19 @@ presentation only. None of its numbers, and none of its text, appear here.
 | `references.bib` | 34 references: the 30 verified in Phase 2 (`docs/v2/LITERATURE_SURVEY.md`) and 4 added in V2.1, each checked on Crossref (Fried 2016, Alhawwary 2026, Niklaus 2020, Efron 1993) |
 | `figures/` | 10 figures as SVG (editable), PDF (vector) and PNG (300 dpi), plus `make_figures.py` |
 | `build.sh` | Rebuilds the PDF, Word file and Overleaf ZIP (`bash paper/v2/build.sh [DATA CACHE]`) |
+| `archive/v2.2-ieee/` | V2.2 as merged in commit `9f1ed43` (frozen baseline), kept unchanged |
 | `archive/v2.1-ieee/` | V2.1 (IEEE, 10 pages) as merged in commit `9669eda`, kept unchanged |
 | `archive/v2.0-article/` | V2.0 (article class, 14 pages), kept unchanged |
 | `../../downloads/Object-Relocation-V2-Overleaf.zip` | Overleaf upload (main.tex, bib, PDF figures), checked to compile on its own |
+
+## Changes from V2.2
+
+* **Amendment 3 (Section VII-G).** The learned-variance conformal interval is compared with a constant-width one over
+  100 pair splits. The constant width is narrower in all 100 at similar coverage. The abstract, contributions,
+  discussion and conclusion now say that the learned uncertainty adds nothing on ReS.
+* **Deployed interval.** It is now constant width (Section VI), and Figure 1 was redrawn with it.
+* **Appendix A.** The first extraction command now passes `--registered`, so it no longer overwrites the registered
+  hypotheses with the amended features. The Amendment 3 command was added.
 
 ## Changes from V2.1
 

@@ -38,7 +38,8 @@ def main(root, cache, qcache, out):
     hyp = out / "hypotheses_res_h3_int8.json"
     env = dict(PYTHONPATH=str(REPO), PATH="/usr/bin:/usr/local/bin")
     subprocess.run([sys.executable, str(REPO / "experiments/v2/extract.py"), str(root), str(qcache), str(hyp),
-                    "--horizons", str(REPO / "experiments/v2/results/geocalib_res.json")], check=True, env=env)
+                    "--horizons", str(REPO / "experiments/v2/results/geocalib_res.json"), "--registered"],
+                   check=True, env=env)   # registered features, so the int8 run is comparable to results/phase5
     subprocess.run([sys.executable, "-W", "ignore", str(REPO / "experiments/v2/phase5.py"), str(hyp), str(out / "phase5")],
                    check=True, env=env)
     info = dict(size_mib_fp32=round(verified("outdoor.onnx").stat().st_size / 2 ** 20, 1),
