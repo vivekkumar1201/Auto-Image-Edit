@@ -23,5 +23,6 @@ Legend: ✅ done · ◐ partial · — not started · ⛔ blocked (reason given)
 | Phase 6: on-device pipeline (`ondevice/`), cached depth/embedding/horizon, CPU drag preview, saved estimator | ✅ | ✅ | ✅ `test_ondevice.py`, package closure test | ◐ Linux CPU only (drag 6.4 ms p50); **no Apple Silicon numbers** | Run `bash mac-studio.sh benchmark-v2` on the M4 Pro |
 | Phase 6: int8 depth, Core ML encoder export | ✅ | ✅ | ◐ Core ML conversion only | ✅ int8 accuracy: E12 +0.015 [−0.000, +0.034] (fp32 kept) | Core ML validation and latency on macOS |
 | RANSAC seed robustness | ✅ | ✅ | n/a | ✅ E12 0.243–0.256 over 5 seeds; Phase 5 seed was the most favourable | Deterministic plane extraction |
-| Phases 7–8 | ✅ | — | — | — | — |
+| Phase 7: manuscript (LaTeX, PDF, Word, Overleaf ZIP, 8 figures in SVG/PDF/PNG) | ✅ | ✅ `paper/v2/` | ✅ compiles (also standalone from the Overleaf ZIP), all citations resolve | n/a | Authors; reprojection and setup figures need `Background_Reprojection.pdf`; journal fit in `docs/v2/JOURNAL_FIT.md` (CVIU after confirmatory data) |
+| Phase 8: GitHub integration | ✅ | ◐ all phases pushed to `claude/sweet-newton-g80cpx` | — | — | Final README/docs pass |
 | Apple M4 Pro measurements | ✅ | — | — | ⛔ | Must run on the user's Mac |
