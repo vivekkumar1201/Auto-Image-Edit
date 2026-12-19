@@ -14,6 +14,19 @@ The model-backed frontend processes one upright working photo (up to 1024 px on 
 | Placement | Source/target support-depth ratio about the bottom-center anchor | Projected footprint, direction, estimated distances and scale |
 | Compositing | Depth comparison with nearer scene pixels, optional soft contact ellipse, alpha blending | Visibility map, shadow opacity and final PNG |
 
+### Run on an M4 Pro MacBook
+
+Use an arm64 Python 3.12 in macOS Terminal. From the extracted project directory, run:
+
+```sh
+bash mac-studio.sh setup
+bash mac-studio.sh run
+```
+
+Setup installs dependencies into `.venv-mac` and downloads about 424 MiB of verified weights. Open `http://127.0.0.1:3000` in a browser on the Mac. After setup you can disconnect from the internet, import a photo, drag an object to a new contact point and save the final PNG. Press Control-C in Terminal to stop. All inference uses the Mac CPU. This build uses pretrained models and requires no training.
+
+Run `bash mac-studio.sh benchmark` to measure a first edit and a repeat edit with the models already in memory. It processes the bundled 500 × 500 photo through the studio API and saves `report.json` and `final.png` in a new `device-results-*` directory. The report includes stage times, elapsed edit time from import through PNG export (excluding process startup), automatic scale, and process peak resident memory. The benchmark blocks Python socket connections and DNS lookups. For a fully disconnected device test, turn off network access after setup. The reported scale is a prediction on an unpaired photograph.
+
 ### Run the studio
 
 Use Python 3.12 from the repository root. On Linux CPU, install the CPU builds of torch and torchvision first. On an Apple Silicon Mac, the normal PyPI builds are suitable for the CPU path used here.
