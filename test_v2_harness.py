@@ -1,0 +1,46 @@
+"""Regression tests for the V2 evaluation harness on the cached ReS hypotheses (no models needed)."""
+import importlib.util
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("v2eval", ROOT / "experiments/v2/evaluate.py")
+ev = importlib.util.module_from_spec(spec); spec.loader.exec_module(ev)
+RECORDS = ev.load(ROOT / "experiments/v2/results/hypotheses_res.json")
+
+
+def test_records_cover_benchmark():
+    assert len(RECORDS) == 162
+    assert all(any(h.name == "H1" for h in r["hyps"]) for r in RECORDS)
+    assert {r["fold"] for r in RECORDS} == set(range(5))
+
+
+def test_labels_not_in_hypotheses():
+    # The destination truth must never appear as an inference input.
+    for r in RECORDS:
+        assert "y" not in r["ctx"]
+        for h in r["hyps"]:
+            assert "y" not in h.features and "label" not in h.features
+
+
+def test_folds_split_by_pair():
+    by_pair = {}
+    for r in RECORDS:
+        by_pair.setdefault(r["pair"], set()).add(r["fold"])
+    assert all(len(f) == 1 for f in by_pair.values())
+
+
+def test_raw_baseline_matches_released_symmetric():
+    rows = ev.run(RECORDS, configs={})
+    s = {x["method"]: x for x in ev.summary(rows)}
+    assert abs(s["E1_raw_depth"]["mean_abs_log"] - 0.2883) < 5e-4
+    assert abs(s["E0_fixed"]["mean_abs_log"] - 0.3553) < 5e-4
+
+
+def test_shuffled_labels_remove_prior_skill():
+    cfg = {"V2_prior_only": ev.CONFIGS["V2_prior_only"]}
+    s = {x["method"]: x["mean_abs_log"] for x in ev.summary(ev.run(RECORDS, configs=cfg, shuffle_seed=0))}
+    t = {x["method"]: x["mean_abs_log"] for x in ev.summary(ev.run(RECORDS, configs=cfg))}
+    assert s["V2_prior_only"] > s["E6_constant"] - 0.01   # no skill beyond a constant once labels are shuffled
+    assert t["V2_prior_only"] < s["V2_prior_only"]        # real labels carry the signal
