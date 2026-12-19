@@ -1,5 +1,43 @@
 # Depth-aware object relocation
 
+## Relocation Studio
+
+The model-backed frontend processes one upright working photo (up to 1024 px on the long edge). Draw a box around one object, choose the indoor or outdoor metric model, click the destination surface and select **Process photo**. The supplied sample already has a box and destination. Click any stage thumbnail to inspect or save its output. **Place base** lets you drag the projected cutout on the clean plate. Releasing it applies depth-based occlusion and the optional approximate contact shadow.
+
+| Stage | Processing | Available output |
+| --- | --- | --- |
+| Selection | MobileSAM TinyViT with a box prompt | Binary mask and transparent PNG cutout |
+| Scene depth | Depth Anything V2 Small metric, indoor or outdoor | Depth heatmap and aligned float32 array in estimated meters |
+| Removal | Big-LaMa over a dilated source mask | Inpainted clean plate |
+| Placement | Source/target support-depth ratio about the bottom-center anchor | Projected footprint, direction, estimated distances and scale |
+| Compositing | Depth comparison with nearer scene pixels, optional soft contact ellipse, alpha blending | Visibility map, shadow opacity and final PNG |
+
+### Run the studio
+
+Use Python 3.12 from the repository root. On Linux CPU, install the CPU builds of torch and torchvision first. On an Apple Silicon Mac, the normal PyPI builds are suitable for the CPU path used here.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+# Linux CPU only
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.7.1 torchvision==0.22.1
+python -m pip install -r requirements-studio.txt
+python studio_models.py
+python studio.py
+```
+
+Open `http://127.0.0.1:3000` on the machine running the server. The four model files occupy about 424 MiB. Set `RELOCATION_MODELS` before both setup and launch to override the default cache directory. Checkpoints are downloaded once, verified against pinned SHA-256 digests and run locally. The development server keeps the four most recently used runs in RAM. Save outputs before restarting. For this prepared cloud instance, run `RELOCATION_MODELS=/workspace/models /workspace/pipeline-env/bin/python studio.py` from the repository root.
+
+To verify the real checkpoints on a fresh installation, run `python check_studio.py`. It checks both metric depth models, the mask and cutout, source filling, depth export, placement and compositing. Run `python -m unittest -v` for the four fast geometry tests.
+
+The 500 × 500 sample produced an estimated 8.57 m source and 6.10 m destination at pixel (156, 443), giving 1.405× scale. These are model predictions. The support sampler assumes the selected object's bounding-box base rests on a visible surface. A mixed or missing depth patch can reject a move. Refine the box or move the target to clear ground. Large scale changes magnify existing pixels. Inpainting can miss cast shadows outside the removal mask. The shadow control approximates contact darkening. It does not estimate scene illumination.
+
+Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) via the [Depths-CPP metric ONNX exports](https://github.com/Geekgineer/Depths-CPP), and [LaMa](https://github.com/advimman/lama) via the [Big-LaMa TorchScript release](https://github.com/Sanster/models/releases/tag/add_big_lama). The sample photograph comes from the [Torchvision example gallery](https://github.com/pytorch/vision/blob/4174d08e42fb04453a373a1208bb086913347adf/gallery/assets/dog1.jpg).
+
+![Relocation Studio after processing the sample photograph](studio-view.png)
+
+## Earlier geometry baseline
+
 Open index.html for the interactive horizon experiment. It copies an outlined object. The standalone Python pipeline below moves it and fills its old location. Both use the bottom center of the selection as the floor contact.
 
 ## Cloud or Mac setup

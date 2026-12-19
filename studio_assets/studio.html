@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relocation Studio</title><link rel="stylesheet" href="/assets/studio.css"></head>
+<body><header><div class="brand"><span class="mark" aria-hidden="true">◩</span> Relocation Studio</div><label class="upload">Import photo <input type="file" id="upload" accept="image/*"></label></header>
+<main>
+<section class="workspace">
+<div class="top"><h1 id="title">Source photo</h1><span id="size"></span></div>
+<div class="viewport"><canvas aria-label="Photo editor. Drag to select an object or click to place its base." width="500" height="500"></canvas></div>
+<div class="bar"><span id="caption">Loading sample photograph…</span><a id="download" hidden>Download PNG</a></div>
+</section>
+<aside><h2>Edit controls</h2>
+<fieldset><legend>Object and destination</legend><div class="pair"><button id="select" aria-pressed="true">Draw box</button><button id="place" aria-pressed="false">Place base</button></div></fieldset>
+<label for="scene">Depth model</label><select id="scene"><option value="outdoor">DA-2 Small · Outdoor</option><option value="indoor">DA-2 Small · Indoor</option></select>
+<label class="check"><input type="checkbox" id="shadow"> Approximate contact shadow</label>
+<button class="primary" id="process" disabled>Process photo</button>
+<p role="status" id="status">Loading…</p>
+<div class="metrics"><h2>Placement</h2><dl><dt>Source depth</dt><dd id="sourceZ">—</dd><dt>Destination depth</dt><dd id="targetZ">—</dd><dt>Object scale</dt><dd id="scale">—</dd></dl></div>
+<button class="sample" id="sample">Load sample photo</button></aside>
+<section class="outputs"><div class="top"><h2>Processing outputs</h2><a hidden id="raw">Download metric depth (.npy)</a></div><div id="stages"></div></section>
+</main><script type="module" src="/assets/studio.js"></script></body></html>

@@ -1,0 +1,7 @@
+-r requirements.txt
+Flask==3.1.2
+onnxruntime==1.22.1
+torch==2.7.1
+torchvision==0.22.1
+timm==0.9.16
+mobile_sam @ https://codeload.github.com/ChaoningZhang/MobileSAM/zip/f706ad9c4eb7f219c00d9050e46328518ffb65d2

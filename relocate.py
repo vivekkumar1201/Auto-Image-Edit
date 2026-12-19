@@ -23,11 +23,11 @@ def support_depth(depth, removed, x, y):
     values = depth[patch]
     samples = values[(removed[patch] == 0) & np.isfinite(values) & (values > 0)]
     if samples.size < 4 or np.percentile(samples, 90) > 1.25*np.percentile(samples, 10):
-        raise ValueError("Ambiguous support depth. Choose a clear floor point or use horizon mode")
+        raise ValueError("Ambiguous support depth. Choose a point on an unobstructed support surface")
     return float(np.median(samples))
 
 
-def move(image, mask, target, *, horizon=None, depth=None):
+def render_move(image, mask, target, *, horizon=None, depth=None, background=None):
     height, width = image.shape[:2]
     if mask.shape != (height, width) or not mask.any() or mask.all():
         raise ValueError("Supply a nonempty object mask with visible background at image resolution")
@@ -48,21 +48,28 @@ def move(image, mask, target, *, horizon=None, depth=None):
         if not np.isfinite(horizon) or min(sy, ty) <= horizon:
             raise ValueError("Both contacts must lie below the horizon")
         scale = (ty-horizon)/(sy-horizon)
-    if (sx, sy) == (tx, ty):
-        return image.copy(), 1.0
+    same_position = (sx, sy) == (tx, ty)
 
     transform = np.array([[scale, 0, tx-scale*sx], [0, scale, ty-scale*sy]])
-    background = cv2.inpaint(image, mask, 3, cv2.INPAINT_TELEA)
+    if background is None:
+        background = cv2.inpaint(image, mask, 3, cv2.INPAINT_TELEA)
     alpha = mask.astype(np.float32) / 255
     # Warp premultiplied colors to avoid leaking background into resized edges.
     rgba = np.dstack((image * alpha[:, :, None], alpha))
     warped = cv2.warpAffine(rgba, transform, (width, height))
-    if depth is not None:
+    footprint = warped[:, :, 3].copy()
+    if depth is not None and not same_position:
         # Approximate the object as a billboard at its support depth.
         nearer = (depth > 0) & (depth < 0.95*target_z) & (mask == 0)
         warped[nearer] = 0
     result = warped[:, :, :3] + background * (1 - warped[:, :, 3:])
-    return np.clip(np.rint(result), 0, 255).astype(np.uint8), scale
+    output = image.copy() if same_position else np.clip(np.rint(result), 0, 255).astype(np.uint8)
+    return output, scale, footprint, warped[:, :, 3], (sx, sy)
+
+
+def move(image, mask, target, *, horizon=None, depth=None):
+    output, scale, *_ = render_move(image, mask, target, horizon=horizon, depth=depth)
+    return output, scale
 
 
 def main():
