@@ -40,7 +40,7 @@ def ground_line_with_cov(roll, pitch, f, width, height, sd_roll, sd_pitch, sd_f)
     return fn(x0), jac @ cov @ jac.T
 
 
-def geocalib_line(image_rgb, model=None):
+def geocalib_line(image_rgb, model=None, device="cpu"):
     """Run GeoCalib (Veicht et al., ECCV 2024) on an RGB uint8 image; return (lam, cov, info).
 
     Requires torch and the geocalib package; weights are fetched by GeoCalib from its GitHub release.
@@ -48,13 +48,13 @@ def geocalib_line(image_rgb, model=None):
     import torch
     from geocalib import GeoCalib
 
-    model = model or GeoCalib(weights="pinhole")
+    model = model or GeoCalib(weights="pinhole").to(device)
     h, w = image_rgb.shape[:2]
-    img = torch.from_numpy(np.ascontiguousarray(image_rgb)).permute(2, 0, 1).float() / 255.0
+    img = (torch.from_numpy(np.ascontiguousarray(image_rgb)).permute(2, 0, 1).float() / 255.0).to(device)
     with torch.inference_mode():
         out = model.calibrate(img)
-    roll, pitch = [float(v) for v in out["gravity"].rp.reshape(-1)[:2]]
-    f = float(out["camera"].f.reshape(-1)[0])
-    sd = [float(out[k].reshape(-1)[0]) for k in ("roll_uncertainty", "pitch_uncertainty", "focal_uncertainty")]
+    roll, pitch = [float(v) for v in out["gravity"].rp.reshape(-1)[:2].cpu()]
+    f = float(out["camera"].f.reshape(-1)[0].cpu())
+    sd = [float(out[k].reshape(-1)[0].cpu()) for k in ("roll_uncertainty", "pitch_uncertainty", "focal_uncertainty")]
     lam, cov = ground_line_with_cov(roll, pitch, f, w, h, *sd)
     return lam, cov, dict(roll=roll, pitch=pitch, f=f, sd_roll=sd[0], sd_pitch=sd[1], sd_f=sd[2])

@@ -23,7 +23,14 @@ def packages():
              "studio_assets/sample.jpg", "studio_assets/studio.js",
              "studio_assets/studio.css", "studio_assets/studio.html",
              "test_placement.py", "test_relocate.py", "test_scale_model.py",
-             "test_selection_review.py", "test_translation.py"]
+             "test_selection_review.py", "test_translation.py",
+             # V2 on-device pipeline (Phase 6, docs/v2/PHASE6_ONDEVICE.md)
+             "requirements-v2-mac.txt", "studio_assets/v2_estimator.json",
+             "geometry/__init__.py", "geometry/support.py", "geometry/horizon.py",
+             "translation_v2/__init__.py", "translation_v2/hypotheses.py", "translation_v2/reliability.py",
+             "translation_v2/fusion.py", "translation_v2/estimator.py", "translation_v2/calibration.py",
+             "ondevice/__init__.py", "ondevice/backends.py", "ondevice/cache.py", "ondevice/pipeline.py",
+             "ondevice/benchmark.py", "ondevice/export_coreml.py", "test_translation_v2.py", "test_ondevice.py"]
     mac = {"Relocation-Studio-Mac/" + name: ROOT / name for name in files}
     mac["Relocation-Studio-Mac/START.md"] = HERE / "START.md"
     yield "Relocation-Studio-Translation-Mac.zip", mac

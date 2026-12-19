@@ -20,3 +20,12 @@ After a point edit, choose **Refine selection with a box**. The editor highlight
 Under **Object size** choose **Translation · surface check** for a drag with no extra cue. Choose **Translation · toward camera** to request enlargement, or **Translation · same surface** for a continuous floor. Drag the selection to the new position of its base. Choose **Projection** and **Download trajectory** after placement. Depth change is a prediction. The dots are projected samples of an assumed straight path. They do not track real motion.
 
 The new options were tested on Linux CPU. Run the local benchmark above for device timings of the default edit. Use the browser to try the new modes.
+
+## V2 on-device pipeline (research build)
+
+After `setup`, run `bash mac-studio.sh setup-v2` once with the network on. It installs GeoCalib and Core ML tools
+and caches the GeoCalib weights. Then run `bash mac-studio.sh benchmark-v2`. It times the V2 pipeline on CPU, MPS
+and the Core ML execution provider and checks that each agrees with CPU. It also times the drag preview, LaMa and
+int8 depth, then converts and validates a Core ML segmentation encoder. Reports go to `results-device/` and
+`models-coreml/export_report.json`. The V2 scale model was fitted on the ReS benchmark with annotated masks. The
+V2 pipeline is not yet part of the browser studio.

@@ -1,0 +1,82 @@
+{
+ "measured_on": {
+  "system": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "chip": "x86_64",
+  "apple_silicon": false,
+  "python": "3.13.18",
+  "torch": "2.7.1+cu126",
+  "onnxruntime": "1.22.1",
+  "ort_available_providers": [
+   "AzureExecutionProvider",
+   "CPUExecutionProvider"
+  ],
+  "mps_available": false
+ },
+ "sample": "sample.jpg 500x500, geometry at 384 px",
+ "model_sizes_mib": {
+  "outdoor.onnx": 94.4,
+  "mobile_sam.pt": 38.8,
+  "geocalib-pinhole.tar": 110.7,
+  "depth-int8.onnx": 34.0
+ },
+ "backends": {
+  "torch-cpu_ort-cpu": {
+   "torch_device": "cpu",
+   "ort_providers": [
+    "CPUExecutionProvider"
+   ],
+   "cold_open_s": 3.963992463000068,
+   "cold_stages_s": {
+    "depth": 0.694905381999888,
+    "sam_encode": 0.768734952999921,
+    "horizon": 1.1646409180000319
+   },
+   "warm_stages_s": {
+    "depth": 0.3789605609999853,
+    "sam_encode": 0.7540099060001921,
+    "horizon": 0.7092710020001505,
+    "sam_decode": 0.0461335049999434
+   },
+   "cache_hit_open_s": 0.006765279999854101,
+   "drag_ms_p50": 6.3599259999591595,
+   "drag_ms_p95": 7.617452600061369,
+   "drag_n": 60,
+   "memory": {
+    "process_peak_rss_mib": 1599.9
+   }
+  },
+  "torch-cpu_ort-cpu_depth-int8": {
+   "torch_device": "cpu",
+   "ort_providers": [
+    "CPUExecutionProvider"
+   ],
+   "cold_open_s": 2.2088535240000056,
+   "cold_stages_s": {
+    "depth": 0.45199042400008693,
+    "sam_encode": 0.7169345759998578,
+    "horizon": 0.8904454989999522
+   },
+   "warm_stages_s": {
+    "depth": 0.31906838000008975,
+    "sam_encode": 0.8463337000000593,
+    "horizon": 0.7982259110001451,
+    "sam_decode": 0.04861970399997517
+   },
+   "cache_hit_open_s": 0.006040441000095598,
+   "drag_ms_p50": 6.419361999974171,
+   "drag_ms_p95": 6.623344950014598,
+   "drag_n": 60,
+   "memory": {
+    "process_peak_rss_mib": 1599.9
+   },
+   "agreement_with_cpu": {
+    "depth_rel_err_median": 0.003942579030990601,
+    "depth_rel_err_max": 0.07642374187707901,
+    "mask_iou": 1.0,
+    "horizon_line_max_abs": 3.070006545030542e-06,
+    "drag_scale_max_abs_log": 0.011222514690494286
+   }
+  }
+ }
+}

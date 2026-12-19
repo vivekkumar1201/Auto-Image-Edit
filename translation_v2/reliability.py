@@ -63,6 +63,18 @@ class HeteroLinear:
         p = np.column_stack((np.ones(len(np.atleast_2d(phi))), self.sp(np.atleast_2d(phi))))
         return np.exp(np.clip(p @ self.w, self.min_log_var, 20))
 
+    def to_dict(self):
+        return dict(ridge_theta=np.asarray(self.ridge_theta, float).tolist(), ridge_w=self.ridge_w, iters=self.iters,
+                    min_log_var=self.min_log_var, mean=self.sp.mean.tolist(), scale=self.sp.scale.tolist(),
+                    theta=self.theta.tolist(), w=self.w.tolist())
+
+    @classmethod
+    def from_dict(cls, d):
+        m = cls(np.array(d["ridge_theta"]), d["ridge_w"], d["iters"], d["min_log_var"])
+        m.sp = Standardiser(np.array(d["mean"]), np.array(d["scale"]))
+        m.theta, m.w = np.array(d["theta"]), np.array(d["w"])
+        return m
+
     def nll(self, design, target, phi):
         v = self.var(phi)
         r = np.asarray(target, float) - self.mean(design)

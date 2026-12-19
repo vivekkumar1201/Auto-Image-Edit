@@ -43,3 +43,11 @@ class Calibrator:
     def interval(self, y_hat, feats, alpha):
         half = self.quantile(alpha) * self.sd(feats)
         return y_hat - half, y_hat + half
+
+    def to_dict(self):
+        return dict(ridge_w=self.ridge_w, model=self.model.to_dict(), scores=self.scores.tolist())
+
+    @classmethod
+    def from_dict(cls, d):
+        c = cls(d["ridge_w"]); c.model = HeteroLinear.from_dict(d["model"]); c.scores = np.array(d["scores"])
+        return c

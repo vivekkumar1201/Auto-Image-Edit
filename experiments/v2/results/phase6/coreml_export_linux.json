@@ -1,0 +1,8 @@
+{
+ "fp16": "models-coreml/mobile_sam_encoder_fp16.mlpackage",
+ "w8": "models-coreml/mobile_sam_encoder_w8.mlpackage",
+ "size_mib": {
+  "fp16": 13.5,
+  "w8": 6.9
+ }
+}

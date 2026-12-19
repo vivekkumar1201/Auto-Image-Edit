@@ -20,9 +20,12 @@ def local_closure(entry):
             mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                    [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
             for m in mods:
-                path = m.split(".")[0] + ".py"
-                if (ROOT / path).exists():
-                    todo.append(path)
+                parts = m.split(".")
+                for i in range(1, len(parts) + 1):  # packages: every __init__ on the way, then the module
+                    base = "/".join(parts[:i])
+                    for path in (base + ".py", base + "/__init__.py"):
+                        if (ROOT / path).exists():
+                            todo.append(path)
     return seen
 
 
@@ -37,6 +40,11 @@ def packaged():
 class Packaging(unittest.TestCase):
     def test_studio_imports_are_packaged(self):
         missing = local_closure("studio.py") - packaged()
+        self.assertFalse(missing, f"Mac package omits {sorted(missing)}")
+
+    def test_v2_ondevice_imports_are_packaged(self):
+        entries = ["ondevice/benchmark.py", "ondevice/export_coreml.py", "test_ondevice.py", "test_translation_v2.py"]
+        missing = set().union(*(local_closure(e) for e in entries)) - packaged()
         self.assertFalse(missing, f"Mac package omits {sorted(missing)}")
 
     def test_json_weights_read_by_packaged_code_are_packaged(self):

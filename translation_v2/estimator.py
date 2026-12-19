@@ -5,7 +5,7 @@ only fit(); predict() sees depth-derived hypotheses and drag geometry alone.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 
@@ -86,6 +86,20 @@ class Estimator:
                 model = HeteroLinear().fit(np.ones((len(y_), 1)), x_ - y_, p_)
             self.models[t] = model
         return self
+
+    def to_dict(self):
+        cfg = asdict(self.config); cfg["types"] = list(cfg["types"])
+        return dict(config=cfg, prior=self.prior.to_dict() if self.config.use_prior else None,
+                    models={k: m.to_dict() for k, m in self.models.items()})
+
+    @classmethod
+    def from_dict(cls, d):
+        cfg = dict(d["config"]); cfg["types"] = tuple(cfg["types"])
+        est = cls(Config(**cfg))
+        if d["prior"] is not None:
+            est.prior = HeteroLinear.from_dict(d["prior"])
+        est.models = {k: HeteroLinear.from_dict(m) for k, m in d["models"].items()}
+        return est
 
     def observations(self, hyps, ctx):
         cfg = self.config

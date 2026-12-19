@@ -1,3 +1,5 @@
 __pycache__/
 .venv-mac/
 /device-results-*/
+results-device/
+models-coreml/

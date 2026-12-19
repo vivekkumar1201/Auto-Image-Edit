@@ -17,7 +17,7 @@ from scale_model import anchor
 from translation_v2.hypotheses import generate
 
 
-def main(root, cache, out, horizons=None):
+def main(root, cache, out, horizons=None, seed_mode="name"):
     cal = json.loads(horizons.read_text()) if horizons else {}
     records = []
     for f in sorted(cache.glob("*.npz")):
@@ -26,7 +26,8 @@ def main(root, cache, out, horizons=None):
             depth, mask = z["depth"], z["annotation"]
         truth, extent, amodal = destination(root, name, depth.shape)
         q = anchor(extent)
-        rng = np.random.default_rng(zlib.crc32(name.encode()))
+        seed = {"name": zlib.crc32(name.encode()), "drop": zlib.crc32(repr(tuple(int(v) for v in q)).encode())}.get(seed_mode)
+        rng = np.random.default_rng(int(seed_mode) if seed is None else seed)
         hz = (np.array(cal[name]["lam"]), np.array(cal[name]["cov"])) if name in cal else None
         hyps, ctx = generate(depth, mask, q, rng=rng, horizon=hz)
         records.append(dict(case=name, pair=name.split("_")[0], fold=fold(name), amodal=amodal,
@@ -45,4 +46,5 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("data", type=Path); ap.add_argument("cache", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("--horizons", type=Path, help="GeoCalib output of calibrate.py (enables H3/H23)")
-    a = ap.parse_args(); main(a.data, a.cache, a.out, a.horizons)
+    ap.add_argument("--seed-mode", default="name", help="RANSAC seed: name (default, as Phase 5), drop (as the app), or an integer")
+    a = ap.parse_args(); main(a.data, a.cache, a.out, a.horizons, a.seed_mode)

@@ -184,3 +184,10 @@ Widths are in log units. AURC U1 − U0 = −0.021 [−0.077, +0.037].
 
 **Recommendation:** use U2 (conformal) intervals for reporting and in the frontend. Do not claim selective
 prediction or abstention gains. Re-test calibration on the new dataset.
+
+## 10. Robustness to the RANSAC seed (added in Phase 6)
+
+Re-running the whole Phase 5 protocol under four other plane-detection seed schemes gives E12 mean errors of
+0.246, 0.249, 0.246 and 0.256, against 0.243 here. The primary comparison stays non-significant in every case.
+The Phase 5 seed was the most favourable of the five, so **E12's point estimate above is optimistic by about
+0.005–0.013**. Details are in `docs/v2/PHASE6_ONDEVICE.md` §5.

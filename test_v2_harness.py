@@ -75,3 +75,17 @@ def test_phase5_holm_and_nested_selection_is_inner_only():
     train = [r for r in recs if r["fold"] != 0]
     scrambled = [dict(r, y=-r["y"]) if r["fold"] == 0 else r for r in recs]
     assert p5.select(train)[0] == p5.select([r for r in scrambled if r["fold"] != 0])[0]
+
+
+def test_artifact_matches_refit_on_records():
+    import json
+    from ondevice.pipeline import ARTIFACT
+    from translation_v2.estimator import Estimator
+    spec = importlib.util.spec_from_file_location("p5", ROOT / "experiments/v2/phase5.py")
+    p5 = importlib.util.module_from_spec(spec); spec.loader.exec_module(p5)
+    recs = p5.load(ROOT / "experiments/v2/results/hypotheses_res_h3.json")
+    a = json.loads(ARTIFACT.read_text())
+    saved = Estimator.from_dict(a["estimator"])
+    fresh = Estimator(p5.CANDIDATES[a["config_name"]]).fit([(r["hyps"], r["ctx"], r["y"]) for r in recs])
+    for r in recs[:40]:
+        assert abs(saved.predict(r["hyps"], r["ctx"]).log_scale - fresh.predict(r["hyps"], r["ctx"]).log_scale) < 1e-9

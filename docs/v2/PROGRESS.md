@@ -20,5 +20,8 @@ Legend: ✅ done · ◐ partial · — not started · ⛔ blocked (reason given)
 | Phase 5: pre-registered ReS evaluation (E0–E7, E9, E10, E12; strata; protocol B; calibration; latency) | ✅ `docs/v2/PREREGISTRATION.md` | ✅ `experiments/v2/phase5.py` | ✅ harness tests | ✅ `docs/v2/PHASE5_RESULTS.md`: primary E12 − E2 = −0.019 [−0.044, +0.005], not significant | Calibration (Amendment 1): 80 % coverage fixed (0.77), 95 % 0.88; error ranking not fixed (ρ ≈ 0.05); large enlargements; confirmatory data |
 | E8 depth-layer reprojection, E11 joint segmentation | ✅ | — | — | not run | Implement (Stage D/E) |
 | Dataset enhancement | ✅ `docs/v2/DATASET_PROTOCOL.md` (design, power-based size) | — | — | — | Capture pilot; survey public datasets |
-| Phases 6–8 | ✅ | — | — | — | Phase 6 needs the user's Mac |
+| Phase 6: on-device pipeline (`ondevice/`), cached depth/embedding/horizon, CPU drag preview, saved estimator | ✅ | ✅ | ✅ `test_ondevice.py`, package closure test | ◐ Linux CPU only (drag 6.4 ms p50); **no Apple Silicon numbers** | Run `bash mac-studio.sh benchmark-v2` on the M4 Pro |
+| Phase 6: int8 depth, Core ML encoder export | ✅ | ✅ | ◐ Core ML conversion only | ✅ int8 accuracy: E12 +0.015 [−0.000, +0.034] (fp32 kept) | Core ML validation and latency on macOS |
+| RANSAC seed robustness | ✅ | ✅ | n/a | ✅ E12 0.243–0.256 over 5 seeds; Phase 5 seed was the most favourable | Deterministic plane extraction |
+| Phases 7–8 | ✅ | — | — | — | — |
 | Apple M4 Pro measurements | ✅ | — | — | ⛔ | Must run on the user's Mac |
