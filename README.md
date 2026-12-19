@@ -1,8 +1,24 @@
-# Depth-aware object relocation
+# Relocation Studio
 
-## Relocation Studio
+Move an object toward or away from the camera in a single photograph. Drag from the object to the point where its base should land. The editor estimates depth at both positions, adjusts the object’s size, fills the space it vacated and saves the composite. Inference runs locally after the initial model download.
 
-The model-backed frontend processes one upright working photo (up to 1024 px on the long edge). Import one RGB photo. In **Drag object to destination**, press on the object and release where its base should rest. On a touchscreen you can also tap the object and then tap its destination. The editor segments the object, predicts depth, fills its old location, scales the cutout and exports the composite. You can use **Draw box** for a more precise selection. The manual inputs are the object and destination gestures. No mask, clean plate, depth file, measurements or training are required. The supplied sample already has a box and destination. Click any stage thumbnail to inspect or save its output. **Place base** lets you drag the projected cutout on the clean plate. Releasing it applies depth-based occlusion and the optional approximate contact shadow.
+[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Research and evaluation](#support-aware-relocation-study)
+
+## Architecture
+
+![Two branches share a MobileSAM object mask and a Depth Anything V2 depth map. The foreground branch estimates scale and visibility. The background branch fills the former object location with Big-LaMa. Alpha compositing produces the edited photo.](docs/figures/relocation-architecture.png)
+
+**Figure 1.** One point-prompt edit of the bundled photograph. The drag starts on the dog at (291, 300) and ends on the ground at (156, 443). The white and teal dots on the foreground depth map mark the source and target contact points. Estimated support depths of 8.65 m and 6.10 m give a scale factor of 1.418× using the unrounded values. The white region in the background photograph visualizes the inpainting mask. Big-LaMa receives the RGB image and mask separately. The optional contact shadow is off for this edit.
+
+[Full-resolution PNG](docs/figures/relocation-architecture.png) · [Paper figure (PDF)](docs/figures/relocation-architecture.pdf) · [Editable vector (SVG)](docs/figures/relocation-architecture.svg)
+
+The foreground model treats the selected object as a flat cutout anchored at the bottom center of its mask’s bounding box. At the drop point, the editor compares local depth with nearby surface estimates. When those disagree, it asks for a tap on the intended surface. Nearer scene pixels can then occlude the relocated cutout. The background branch uses the source photo and a slightly expanded object mask to reconstruct the vacated area.
+
+[Model inference](studio_models.py) · [Support selection](placement.py) · [Warp and compositing](relocate.py) · [Studio stages and exports](studio.py)
+
+## Using the editor
+
+Import an RGB photo and select the indoor or outdoor depth model. In **Drag object to destination**, press on the object and release at its new base. On a touchscreen, tap the object and then its destination. For a tighter selection use **Draw box**. The editor processes a working copy up to 1024 px on the long edge. Select a stage thumbnail to inspect or save its output.
 
 ![Original and automatically relocated object from one RGB photo](single-photo-example.jpg)
 
@@ -45,7 +61,7 @@ Open `http://127.0.0.1:3000` on the machine running the server. The four model f
 
 To verify the real checkpoints on a fresh installation, run `python check_studio.py`. It checks both metric depth models, the mask and cutout, source filling, depth export, placement and compositing. Run `python -m unittest -v` for the geometry and support-selection tests.
 
-The 500 × 500 sample produced an estimated 8.57 m source and 6.10 m destination at pixel (156, 443), giving 1.405× scale. These are model predictions. The support sampler assumes the selected object's bounding-box base rests on a visible surface. The editor samples below the source contact and can use consistent depth inside the bottom of a cropped object. At the destination it checks the local depth against inverse-depth planes fitted to connected regions on either side. If the local patch fails or supported depths differ by more than 25%, the editor asks for a tap on a nearby visible part of the intended surface and projects that surface back to the original drop point. This is a geometric heuristic. A wide obstruction can hide every alternative surface. Large scale changes magnify existing pixels. Inpainting can miss cast shadows outside the removal mask. The shadow control approximates contact darkening. It does not estimate scene illumination.
+With the box prompt in `check_studio.py`, the 500 × 500 sample produced an estimated 8.57 m source and 6.10 m destination at pixel (156, 443), giving 1.405× scale. These are model predictions. The support sampler assumes the selected object's bounding-box base rests on a visible surface. The editor samples below the source contact and can use consistent depth inside the bottom of a cropped object. At the destination it checks the local depth against inverse-depth planes fitted to connected regions on either side. If the local patch fails or supported depths differ by more than 25%, the editor asks for a tap on a nearby visible part of the intended surface and projects that surface back to the original drop point. This is a geometric heuristic. A wide obstruction can hide every alternative surface. Large scale changes magnify existing pixels. Inpainting can miss cast shadows outside the removal mask. The shadow control approximates contact darkening. It does not estimate scene illumination.
 
 Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Depth Anything V2](https://github.com/DepthAnything/Depth-Anything-V2) via the [Depths-CPP metric ONNX exports](https://github.com/Geekgineer/Depths-CPP), and [LaMa](https://github.com/advimman/lama) via the [Big-LaMa TorchScript release](https://github.com/Sanster/models/releases/tag/add_big_lama). The sample photograph comes from the [Torchvision example gallery](https://github.com/pytorch/vision/blob/4174d08e42fb04453a373a1208bb086913347adf/gallery/assets/dog1.jpg).
 
