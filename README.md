@@ -67,6 +67,12 @@ Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Dept
 
 ![Relocation Studio after processing the sample photograph](studio-view.png)
 
+## Paired photographic evaluation
+
+The placement benchmark runs the studio on 162 directed moves across 100 ReS photo pairs. It compares fixed size, depth at the drop pixel, and support selection with and without a scripted reference tap. It repeats the evaluation with dataset masks and with point-prompted MobileSAM masks. The report gives completed and unresolved counts and compares width errors on the same cases.
+
+[Results and reproduction commands](experiments/placement/README.md) · [Per-move results with MobileSAM](experiments/placement/results/point-prompt/photographic.csv) · [Per-move results with dataset masks](experiments/placement/results/photographic.csv)
+
 ## Support-aware relocation study
 
 The follow-up study reviews 2024–2026 placement and editing methods and examines how the intended support can differ from the visible depth at the drop point. It includes an architecture proposal, a failure analysis and a photographic evaluation protocol. Run `python benchmark_support.py` to reproduce its five constructed cases.

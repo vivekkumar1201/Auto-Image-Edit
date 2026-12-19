@@ -1,0 +1,7 @@
+mask,method,matched,mean_delta_error_points,wins_vs_fixed,ties_vs_fixed,losses_vs_fixed
+annotated,cursor,161,-12.873595838497936,105,0,56
+annotated,studio,140,-13.78469315653298,91,0,49
+annotated,studio_one_tap,153,-11.994452094707043,98,0,55
+MobileSAM,cursor,158,-12.438501351353446,88,0,70
+MobileSAM,studio,130,-2.648181248740811,71,0,59
+MobileSAM,studio_one_tap,145,-1.8170096742176929,78,0,67

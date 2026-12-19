@@ -1,0 +1,94 @@
+[
+  {
+    "photo": "sample.jpg",
+    "point": [
+      291,
+      300
+    ],
+    "target": [
+      156,
+      443
+    ],
+    "mask": {
+      "confidence": 1.0082192420959473,
+      "outputs": [
+        "mask",
+        "cutout"
+      ],
+      "seconds": 10.822534193999672
+    },
+    "depth": {
+      "high": 28.592818908691402,
+      "low": 5.310765676498413,
+      "outputs": [
+        "depth"
+      ],
+      "seconds": 2.3173654250003892
+    },
+    "plate": {
+      "outputs": [
+        "plate"
+      ],
+      "seconds": 18.36140579700077
+    },
+    "place": {
+      "outputs": [
+        "placement",
+        "visibility",
+        "shadow",
+        "final"
+      ],
+      "scale": 1.418495440401646,
+      "seconds": 0.028994602999773633,
+      "sourceDepth": 8.654121398925781,
+      "support": "Automatic support",
+      "targetDepth": 6.100915908813477
+    }
+  },
+  {
+    "photo": "new-scene.jpg",
+    "point": [
+      285,
+      340
+    ],
+    "target": [
+      48,
+      350
+    ],
+    "mask": {
+      "confidence": 1.005405068397522,
+      "outputs": [
+        "mask",
+        "cutout"
+      ],
+      "seconds": 5.77969910200045
+    },
+    "depth": {
+      "high": 11.806075363159179,
+      "low": 6.364271068572998,
+      "outputs": [
+        "depth"
+      ],
+      "seconds": 1.1145957129992894
+    },
+    "plate": {
+      "outputs": [
+        "plate"
+      ],
+      "seconds": 12.865968445999897
+    },
+    "place": {
+      "outputs": [
+        "placement",
+        "visibility",
+        "shadow",
+        "final"
+      ],
+      "scale": 0.6893791148190285,
+      "seconds": 0.027500599000632064,
+      "sourceDepth": 6.204043865203857,
+      "support": "Automatic support",
+      "targetDepth": 8.999465942382812
+    }
+  }
+]

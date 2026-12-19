@@ -1,0 +1,290 @@
+{
+  "controlled": {
+    "fixed": {
+      "attempts": 5,
+      "completed": 5,
+      "asked": 0,
+      "width_error_mean": 40.00000000000001,
+      "width_error_median": 33.333333333333336,
+      "within_10pct_all": 0.0,
+      "visible_iou": 0.37777777777777777,
+      "visible_contact_mean_px": 0.0,
+      "nonempty_output_masks": 5,
+      "wrong_surface": null,
+      "status": {
+        "ok": 5
+      }
+    },
+    "cursor": {
+      "attempts": 5,
+      "completed": 5,
+      "asked": 0,
+      "width_error_mean": 30.0,
+      "width_error_median": 0.0,
+      "within_10pct_all": 0.6,
+      "visible_iou": 0.5881530635208282,
+      "visible_contact_mean_px": 1.082842712474619,
+      "nonempty_output_masks": 5,
+      "wrong_surface": 2,
+      "status": {
+        "ok": 5
+      }
+    },
+    "studio": {
+      "attempts": 5,
+      "completed": 2,
+      "asked": 3,
+      "width_error_mean": 50.0,
+      "width_error_median": 50.0,
+      "within_10pct_all": 0.2,
+      "visible_iou": 0.5341381515829869,
+      "visible_contact_mean_px": 1.2071067811865475,
+      "nonempty_output_masks": 2,
+      "wrong_surface": 1,
+      "status": {
+        "ok": 2,
+        "needs_cue": 3
+      },
+      "matched": {
+        "fixed": {
+          "attempts": 2,
+          "completed": 2,
+          "asked": 0,
+          "width_error_mean": 33.333333333333336,
+          "width_error_median": 33.333333333333336,
+          "within_10pct_all": 0.0,
+          "visible_iou": 0.4444444444444444,
+          "visible_contact_mean_px": 0.0,
+          "nonempty_output_masks": 2,
+          "wrong_surface": null,
+          "status": {
+            "ok": 2
+          }
+        },
+        "cursor": {
+          "attempts": 2,
+          "completed": 2,
+          "asked": 0,
+          "width_error_mean": 50.0,
+          "width_error_median": 50.0,
+          "within_10pct_all": 0.5,
+          "visible_iou": 0.5341381515829869,
+          "visible_contact_mean_px": 1.2071067811865475,
+          "nonempty_output_masks": 2,
+          "wrong_surface": 1,
+          "status": {
+            "ok": 2
+          }
+        }
+      }
+    },
+    "studio_one_tap": {
+      "attempts": 5,
+      "completed": 5,
+      "asked": 3,
+      "width_error_mean": 20.00000000000005,
+      "width_error_median": 8.881784197001252e-14,
+      "within_10pct_all": 0.8,
+      "visible_iou": 0.6927979977112169,
+      "visible_contact_mean_px": 1.1656854249492379,
+      "nonempty_output_masks": 5,
+      "wrong_surface": 1,
+      "status": {
+        "ok": 5
+      },
+      "matched": {
+        "fixed": {
+          "attempts": 5,
+          "completed": 5,
+          "asked": 0,
+          "width_error_mean": 40.00000000000001,
+          "width_error_median": 33.333333333333336,
+          "within_10pct_all": 0.0,
+          "visible_iou": 0.37777777777777777,
+          "visible_contact_mean_px": 0.0,
+          "nonempty_output_masks": 5,
+          "wrong_surface": null,
+          "status": {
+            "ok": 5
+          }
+        },
+        "cursor": {
+          "attempts": 5,
+          "completed": 5,
+          "asked": 0,
+          "width_error_mean": 30.0,
+          "width_error_median": 0.0,
+          "within_10pct_all": 0.6,
+          "visible_iou": 0.5881530635208282,
+          "visible_contact_mean_px": 1.082842712474619,
+          "nonempty_output_masks": 5,
+          "wrong_surface": 2,
+          "status": {
+            "ok": 5
+          }
+        }
+      }
+    },
+    "known_depth": {
+      "attempts": 5,
+      "completed": 5,
+      "asked": 0,
+      "width_error_mean": 0.0,
+      "width_error_median": 0.0,
+      "within_10pct_all": 1.0,
+      "visible_iou": 0.6418546014848018,
+      "visible_contact_mean_px": 1.1035533905932737,
+      "nonempty_output_masks": 4,
+      "wrong_surface": 0,
+      "status": {
+        "ok": 5
+      }
+    }
+  },
+  "photographic": {
+    "fixed": {
+      "attempts": 162,
+      "completed": 162,
+      "asked": 0,
+      "width_error_mean": 45.120322985283075,
+      "width_error_median": 27.221269296740996,
+      "within_10pct_all": 0.19135802469135801,
+      "visible_iou": 0.43270862399622956,
+      "visible_contact_mean_px": 2.6010252817610895,
+      "nonempty_output_masks": 162,
+      "wrong_surface": null,
+      "status": {
+        "ok": 162
+      }
+    },
+    "cursor": {
+      "attempts": 162,
+      "completed": 161,
+      "asked": 0,
+      "width_error_mean": 32.490441246437975,
+      "width_error_median": 17.66958063709596,
+      "within_10pct_all": 0.2716049382716049,
+      "visible_iou": 0.5046319041682918,
+      "visible_contact_mean_px": 2.529859574738565,
+      "nonempty_output_masks": 161,
+      "wrong_surface": null,
+      "status": {
+        "ok": 161,
+        "Source depth is unclear. Select a different object or refine its box.": 1
+      }
+    },
+    "studio": {
+      "attempts": 162,
+      "completed": 140,
+      "asked": 21,
+      "width_error_mean": 32.40583578786496,
+      "width_error_median": 18.197695140108294,
+      "within_10pct_all": 0.25308641975308643,
+      "visible_iou": 0.5159657319525556,
+      "visible_contact_mean_px": 3.050996096493194,
+      "nonempty_output_masks": 140,
+      "wrong_surface": null,
+      "status": {
+        "ok": 140,
+        "needs_cue": 21,
+        "Source depth is unclear. Select a different object or refine its box.": 1
+      },
+      "matched": {
+        "fixed": {
+          "attempts": 140,
+          "completed": 140,
+          "asked": 0,
+          "width_error_mean": 46.19052894439795,
+          "width_error_median": 26.82539682539683,
+          "within_10pct_all": 0.18571428571428572,
+          "visible_iou": 0.43829427206902083,
+          "visible_contact_mean_px": 2.8297718329865074,
+          "nonempty_output_masks": 140,
+          "wrong_surface": null,
+          "status": {
+            "ok": 140
+          }
+        },
+        "cursor": {
+          "attempts": 140,
+          "completed": 140,
+          "asked": 0,
+          "width_error_mean": 30.624085703439036,
+          "width_error_median": 17.4272969021138,
+          "within_10pct_all": 0.2857142857142857,
+          "visible_iou": 0.5167740469239135,
+          "visible_contact_mean_px": 2.7432941448690964,
+          "nonempty_output_masks": 140,
+          "wrong_surface": null,
+          "status": {
+            "ok": 140
+          }
+        }
+      }
+    },
+    "studio_one_tap": {
+      "attempts": 162,
+      "completed": 153,
+      "asked": 21,
+      "width_error_mean": 33.864246780044915,
+      "width_error_median": 19.423722689914193,
+      "within_10pct_all": 0.2654320987654321,
+      "visible_iou": 0.5103503920028394,
+      "visible_contact_mean_px": 2.883264402019916,
+      "nonempty_output_masks": 153,
+      "wrong_surface": null,
+      "status": {
+        "ok": 153,
+        "cue_unresolved": 8,
+        "Source depth is unclear. Select a different object or refine its box.": 1
+      },
+      "matched": {
+        "fixed": {
+          "attempts": 153,
+          "completed": 153,
+          "asked": 0,
+          "width_error_mean": 45.85869887475196,
+          "width_error_median": 27.15231788079471,
+          "within_10pct_all": 0.1830065359477124,
+          "visible_iou": 0.4379857999533887,
+          "visible_contact_mean_px": 2.721347030361416,
+          "nonempty_output_masks": 153,
+          "wrong_surface": null,
+          "status": {
+            "ok": 153
+          }
+        },
+        "cursor": {
+          "attempts": 153,
+          "completed": 153,
+          "asked": 0,
+          "width_error_mean": 31.93514976197283,
+          "width_error_median": 17.549136172683323,
+          "within_10pct_all": 0.28104575163398693,
+          "visible_iou": 0.5098522832912529,
+          "visible_contact_mean_px": 2.635996023090908,
+          "nonempty_output_masks": 153,
+          "wrong_surface": null,
+          "status": {
+            "ok": 153
+          }
+        }
+      }
+    },
+    "known_depth": {
+      "attempts": 162,
+      "completed": 0,
+      "asked": 0,
+      "width_error_mean": null,
+      "width_error_median": null,
+      "within_10pct_all": null,
+      "visible_iou": null,
+      "visible_contact_mean_px": null,
+      "nonempty_output_masks": 0,
+      "wrong_surface": null,
+      "status": {
+        "no_measured_depth": 162
+      }
+    }
+  }
+}
