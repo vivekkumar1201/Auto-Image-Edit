@@ -18,9 +18,11 @@ unless it says otherwise. The Mac commands in §6 produce the Apple Silicon repo
 * Code: `ondevice/` (`backends.py`, `cache.py`, `pipeline.py`, `benchmark.py`, `export_coreml.py`).
 * The pretrained networks are frozen. The translation and reliability components are trained separately
   (`experiments/v2/fit_artifact.py` → `studio_assets/v2_estimator.json`, 10 KB JSON, no pickle).
-* The deployed estimator is configuration c3 (all cues, gain fixed at 1, H3 gate). Nested selection over all 162
-  moves picked it, but only just: 0.2414 vs 0.2415 for c1. Its accuracy should be quoted from Phase 5
-  (cross-validated), never from fitting on ReS.
+* The deployed estimator was refitted under Amendment 2 (`PHASE5_RESULTS.md` §11). It is now configuration c1
+  (H1 and H2, gain fixed at 1, identity d0 = 0.05, pair-split conformal calibration), chosen by nested selection
+  over all 162 moves: 0.2416 vs 0.2422 for c3. The registered version was c3 (0.2414 vs 0.2415 for c1) and is kept in
+  `experiments/v2/results/v2_estimator_registered.json`. Accuracy should be quoted from Phase 5 (cross-validated),
+  never from fitting on ReS.
 
 **Interaction model.** Opening a photo runs the three networks once and caches their outputs. A click runs only the
 decoder. Every drag event runs only CPU geometry and fusion, which is why the preview can be interactive.

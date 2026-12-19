@@ -7,7 +7,8 @@ implemented or benchmarked yet.
 Working title, revised after Phase 2: **Reliability-Aware Support Hypotheses for Apparent-Scale Inference in
 Single-Image Object Relocation.** "Geometric hypothesis fusion" is kept as the mechanism, not the headline: Phase 2
 showed that the individual hypotheses are prior art, and the evidence below shows that the dominant error is
-compression rather than noise.
+compression rather than noise. *(Amended 19 December 2026, Amendment 2: compression and residual variation explain
+similar shares of the raw error, 47.6 % and 49.7 %; "dominant" is withdrawn. See `PHASE5_RESULTS.md` §11.)*
 
 ---
 
@@ -84,6 +85,10 @@ either point approaches the vanishing line: a far destination, or a source near 
 estimator should abstain.
 
 ## 4. The dominant error is compression, not noise (empirical, ReS)
+
+> **Amendment 2 (19 December 2026).** The title overstates the finding. Compression is real (β = 0.42), but the
+> exact decomposition of the raw H1 mean squared error gives compression 47.6 %, residual variation 49.7 % and mean
+> bias 2.7 % (`experiments/v2/results/amendment2/decomposition.json`). The original text is kept below unchanged.
 
 Phase 1 found systematic under-enlargement. Phase 3 tests two explanations on the 162 annotated moves, using x = log
 of the symmetric depth ratio and y = log of the annotated width ratio (`experiments/audit_v2/heteroscedasticity.py`):
