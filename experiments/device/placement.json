@@ -1,0 +1,33 @@
+{
+  "system": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "architecture": "x86_64",
+  "backend": "CPU",
+  "sample": "500x500 gallery dog",
+  "runs": [
+    {
+      "run": "first_edit",
+      "stage_seconds": {
+        "mask": 2.501,
+        "depth": 0.786,
+        "plate": 3.176,
+        "place": 0.025
+      },
+      "edit_seconds": 6.516,
+      "scale": 1.418495440401646,
+      "support": "Automatic support"
+    },
+    {
+      "run": "models_cached",
+      "stage_seconds": {
+        "mask": 0.898,
+        "depth": 0.51,
+        "plate": 1.968,
+        "place": 0.013
+      },
+      "edit_seconds": 3.407,
+      "scale": 1.418495440401646,
+      "support": "Automatic support"
+    }
+  ],
+  "process_peak_rss_mib": 1484.4
+}

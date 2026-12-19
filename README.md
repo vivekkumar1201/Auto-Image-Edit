@@ -2,7 +2,26 @@
 
 Move an object toward or away from the camera in a single photograph. Drag from the object to the point where its base should land. The editor estimates depth at both positions, adjusts the object’s size, fills the space it vacated and saves the composite. Inference runs locally after the initial model download.
 
-[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Experiments and results](experiments/scale/README.md)
+[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Research paper](paper/journal/manuscript.pdf) · [Experiments and results](paper/journal/README.md) · [All studies](paper/README.md)
+
+## Current manuscript
+
+**Estimating 3D Object Translation from a Single Drop Point Using Competing Support Surfaces**
+
+[PDF](paper/journal/manuscript.pdf) · [Editable Word](paper/journal/manuscript.docx) · [LaTeX](paper/journal/manuscript.tex) · [Overleaf ZIP](downloads/Object-Translation-Overleaf.zip) · [Code](paper/journal/study/) · [Measurements](paper/journal/results/)
+
+A single drop can refer to the visible surface or to the floor behind it. The [two-candidate estimator](paper/journal/study/support.py) compares local depth with a plane extrapolated from the first half of the drag. The paper evaluates which edits would benefit most from asking the user to choose a surface. This ranking experiment runs offline. The editor's interactive modes are described below.
+
+![Two possible contacts from paired surface fits and local depth](paper/journal/figures/choice.png)
+
+| Evidence | Finding | What was measured |
+|---|---|---|
+| [162 edits on 100 ReS pairs](paper/journal/results/depth_summary.csv) | Fixed size 41.13%, calibrated outdoor 30.46%, calibrated indoor 32.00% | Mean apparent width error with supplied masks. The outdoor fit gave 61.22% with simulated point selections. |
+| [400 simulated scenes](paper/journal/results/budget.csv) | 0.758 m without questions, 0.515 m for ranked questions, 0.576 m for random eligible questions | Mean 3D error with a budget of 100 correct simulated responses. |
+| [400 additional scenes](paper/journal/results/shift_summary.csv) | The ranking advantage fell to 0.006 m under combined perturbations. | The interval included zero with taller obstacles and correlated depth bias. |
+| [Ten warm edits](paper/journal/results/timing.csv) | 5.04 ms for candidate estimation within 2.63 s per edit | Linux CPU, 384-pixel long edge. Apple Silicon timings remain unmeasured. |
+
+The photographic benchmark lacks measured 3D contacts. The study uses simulated responses and leaves human validation and matched runs of competing generative editors open. See the [table-by-table evidence map](paper/journal/README.md) and [research history](paper/README.md).
 
 ## Inferring object translation
 
@@ -12,7 +31,7 @@ The experimental translation unit predicts motion along the camera axis from a s
 
 On 58 enlargement cases with annotated selections the direction mode reduced mean width error from 22.52% to 17.08%. A constant training-set growth factor reached 15.43%. With simulated point selections the direction mode raised error from 53.31% to 57.96%. The studio keeps the earlier default. The same-surface model works best on continuous planar support in controlled tests. These measurements do not validate physical travel on real photographs.
 
-[Translation study and reproduction](experiments/translation/README.md) · [Architecture PDF](docs/figures/translation.pdf) · [Editable SVG](docs/figures/translation.svg)
+[Example stage outputs and trajectories](experiments/translation/example/) · [Translation study and reproduction](experiments/translation/README.md) · [Architecture PDF](docs/figures/translation.pdf) · [Editable SVG](docs/figures/translation.svg)
 
 ## Predicting scale from a drag
 
@@ -68,7 +87,7 @@ Import an RGB photo and select the indoor or outdoor depth model. In **Drag obje
 
 ### Run on an M4 Pro MacBook
 
-Use an arm64 Python 3.12 in macOS Terminal. From the extracted project directory, run:
+Download the [Mac editor ZIP](downloads/Relocation-Studio-Translation-Mac.zip) or clone the repository. Use an arm64 Python 3.12 in macOS Terminal. From the extracted project directory, run:
 
 ```sh
 bash mac-studio.sh setup
@@ -115,7 +134,7 @@ The follow-up study reviews 2024–2026 placement and editing methods and examin
 
 [Paper (PDF)](paper/support-aware/manuscript.pdf) · [Editable draft](paper/support-aware/manuscript.docx) · [Literature and gap analysis](paper/support-aware/survey.md) · [Architecture](paper/support-aware/architecture.png)
 
-## Research and reproducibility
+## Original geometry study
 
 The paper evaluates the original geometry baseline on 20 synthetic moves. Run `python benchmark_scale.py` from the repository root to reproduce its diameter-error table. The model-backed studio above extends that baseline with segmentation, estimated depth and learned inpainting.
 
@@ -144,7 +163,7 @@ For a level camera and flat floor, give the horizon row in pixels. For depth mod
 
 ## Reading Background Reprojection
 
-The uploaded paper simulates a camera change with a preserved foreground. Here the camera stays fixed and one instance moves. The paper's Wide2Long pairs measure a different task. Section 4 reports a 450/50/100 split. Table 3 gives the following 512-pixel results.
+The earlier background reprojection manuscript discussed in [the current paper](paper/journal/manuscript.pdf) simulates a camera change with a preserved foreground. Here the camera stays fixed and one instance moves. The paper's Wide2Long pairs measure a different task. Section 4 reports a 450/50/100 split. Table 3 gives the following 512-pixel results.
 
 | Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ |
 |---|---:|---:|---:|

@@ -2,6 +2,8 @@
 
 [Architecture](../../docs/figures/translation.png) · [Vector artwork](../../docs/figures/translation.svg) · [Solver](../../translation.py) · [Example API results](results/example.json)
 
+[Example stage images](example/) · [Subsequent two-candidate study](../../paper/journal/)
+
 ## Try the unit
 
 In the studio choose **Translation · surface check** for a single drag, **Translation · toward camera** to supply a direction, or **Translation · same surface** if the contact should stay on its original plane. The previous default remains in place. After an edit choose **Projection** to inspect the path or **Download trajectory** to save the solver output. The overlay samples uniform 3D travel between the endpoints. It does not recover the actual physical path.

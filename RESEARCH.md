@@ -1,5 +1,7 @@
 # Automatic scale during object relocation
 
+This is the original design survey. See the [current manuscript](paper/journal/manuscript.pdf), [experimental evidence](paper/journal/README.md) and [earlier studies](paper/README.md) for subsequent implementations and results.
+
 ## Research question
 
 Can a phone infer the intended support surface from one drag, keep an object's physical size plausible throughout the gesture, and reduce corrective pinches? Start with a stationary basketball on a court. A foreground/background label gives order, but two objects both labeled background may be at 5 m and 30 m. Preserve continuous geometry alongside instance masks.

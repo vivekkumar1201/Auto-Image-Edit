@@ -1,0 +1,19 @@
+{
+  "outputs": [
+    "placement",
+    "visibility",
+    "shadow",
+    "final"
+  ],
+  "scale": 1.4045529392675693,
+  "seconds": 0.02137357699984932,
+  "sourceDepth": 8.569059371948242,
+  "targetDepth": 6.100915908813477,
+  "anchor": [
+    310,
+    386
+  ],
+  "mask_pixels": 20918,
+  "shadow_changed_pixels": 5649,
+  "elapsed_seconds": 23.24
+}

@@ -1,0 +1,16 @@
+case,method,error_pct
+Bare floor,local,0.0
+Bare floor,studio,0.0
+Bare floor,studio_with_cue,0.0
+Narrow obstruction; floor intended,local,100.0
+Narrow obstruction; floor intended,studio,
+Narrow obstruction; floor intended,studio_with_cue,6.661338147750939e-14
+Small platform; platform intended,local,0.0
+Small platform; platform intended,studio,
+Small platform; platform intended,studio_with_cue,6.661338147750939e-14
+Wide obstruction; floor intended,local,100.0
+Wide obstruction; floor intended,studio,100.0
+Wide obstruction; floor intended,studio_with_cue,100.0
+Mixed contact; floor intended,local,
+Mixed contact; floor intended,studio,
+Mixed contact; floor intended,studio_with_cue,6.661338147750939e-14

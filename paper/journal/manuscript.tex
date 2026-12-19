@@ -1,0 +1,886 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,graphicx,booktabs,array,microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Estimating 3D Object Translation from a Single Drop Point Using Competing Support Surfaces}}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\textfloatsep}{15pt}
+\setlength{\intextsep}{13pt}
+\renewcommand{\arraystretch}{1.12}
+\title{\bfseries Estimating 3D Object Translation from a Single Drop Point Using Competing Support Surfaces}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Dragging a selected object towards the camera requires deciding how far it moves along the viewing ray of the drop point. A foreground obstacle and the floor behind it can occupy the same pixel and imply different final sizes. We study this ambiguity in single-image editing. Given a source mask, monocular depth and a destination contact, we fit two inverse-depth planes to samples alongside the drag. We compare a local depth estimate with an extrapolation from the first part of the path. The two estimates define alternative translations and a criterion for deciding which edits would benefit most from a surface choice. For two equally likely contacts with identical observations, the mean displacement error of any estimator using those observations alone is at least half the distance between the contacts. On 400 simulated scenes the bound is 0.757 m. Averaging the two estimated translations gives 0.758 m. Simulating a correct choice on the quarter of scenes with the greatest disagreement reduces error to 0.515 m, compared with 0.576 m for random selection among eligible scenes. On a separate 400-scene test with taller obstacles and correlated depth errors, the advantage over random allocation falls to 0.006 m. On 162 edits from 100 photographic pairs we evaluate apparent width separately. An outdoor depth model with drag calibration reduces mean absolute percentage error from 41.13\% at fixed size to 30.46\% with supplied masks. Its indoor counterpart yields 32.00\%. Automatic surface continuation yields no consistent improvement. Even choosing the better candidate using reference widths leaves 30.15\% error with outdoor depth. These results distinguish errors in estimating candidate geometry from uncertainty over the user's intended surface. They also delimit what a single photograph can establish about physical motion.
+\end{abstract}
+
+\noindent\textbf{Keywords}\quad Object relocation, monocular depth, support plane, single-view geometry, perspective scaling, interactive image editing.
+
+\section{Introduction}
+
+Consider a photograph of a basketball at the far end of a court. The user selects the ball and drags it towards the bottom of the image. A conventional cutout can be translated by the pixel displacement of the finger. Its diameter will remain unchanged. A ball rolled towards a fixed camera, however, subtends a larger angle at the lens. An editor that predicts the new diameter must decide which three-dimensional movement the gesture represents.
+
+A useful distinction emerges when the ball is moved across a bench. A drop near its seat could mean placing the ball on the bench or continuing along the court behind it. Both outcomes satisfy the indicated screen position. A perfectly measured depth map of visible surfaces would still give only the first intersection with the seat. The intended floor contact is invisible. Increasing the resolution of the depth predictor cannot supply the missing instruction.
+
+The issue also arises without obvious obstructions. If the ball moves laterally on a tilted court, two points on the same image row may have different depths. Conversely, a vertical movement on a wall can have nearly constant depth. A mapping from vertical displacement to scale can capture a frequent pattern while failing on both examples. We therefore distinguish the projected position, the depth of a visible surface and the depth of the intended contact.
+
+Single-view metrology [1] provides the projective basis for transferring size on a plane. Modern editing systems can transport image content under geometric transformations [2,3], move object appearance with a specified resize factor [4] and improve physical consistency through learned rendering [5,6]. These capabilities make it possible to isolate a question that arises before rendering. Given only a source selection and one new contact, what translation should the editor request?
+
+Our formulation builds on the use of masks and depth layers in an earlier study of background reprojection [7]. The foreground mask identifies pixels whose depth should be excluded when reconstructing the support behind the subject. Depth ordering then determines which layers are visible. For a selected object, the camera remains stationary and the surrounding image should ordinarily remain fixed. We transfer the masking and visibility principles to an object-centred transformation. The geometric reference changes from the image centre to the estimated contact of the selected object.
+
+The distinction affects evaluation. If the output is forced to land at the user's drop, a small error at that anchor provides little evidence that the translation is correct. A larger cutout can have the correct anchor and cover an entirely different part of the scene. A photograph of the destination provides an apparent width and a visible silhouette. Measuring an actual three-dimensional translation additionally requires calibrated geometry or independently measured contact coordinates. We keep these sources of evidence separate throughout the paper.
+
+Our investigation addresses three questions. First, how much of the observed scale change can be recovered using depth and a drag alone? Second, under what conditions does a fitted supporting surface carry more information than a local depth sample? Third, when there are two plausible contacts, which cases should receive an additional question if the interaction budget is limited?
+
+The contributions are as follows.
+\begin{itemize}
+\item We formulate object relocation as estimation of one missing axial coordinate. The resulting translation determines the projected trajectory and change in size. We derive a lower bound for two intended contacts that give identical observations.
+\item We construct two alternative translations using the observed destination and a supporting plane inferred along the initial part of the drag. Their separation gives a rule for allocating a limited number of surface choices. We examine how far to extend the fitting region and how errors in the response affect the rule.
+\item We evaluate the estimator on paired photographs and analytic scenes. The photographic experiments compare two depth checkpoints, a joint predictor, three sources of mask information and direction-conditioned controls. The analytic experiments separate surface reconstruction from the intended choice of surface.
+\end{itemize}
+
+Section 2 reviews the relevant geometry and editing methods. Section 3 defines the estimator, its assumptions and the image formation model. Section 4 reports photographic and controlled experiments, including negative results and sensitivity analyses. Section 5 concludes with the implications for interactive editing.
+
+\section{Literature Review}
+
+\subsection{Geometry, depth and reprojection}
+
+Criminisi, Reid and Zisserman [1] showed how information about a reference plane and vanishing geometry supports measurements from a single view. The derivation is particularly useful for image editing because a reference plane can transfer a dimension between two contacts. A known plane is a strong assumption. A floor, a table and a shelf may each have well-defined geometry while implying different measurements for the same drop. A suitable editing model must represent the possibility of more than one support.
+
+Multiplane images separate scene content into layers that can be warped and recombined as the camera changes [8]. In a background compression setting the transformation can be expressed as a scale for each depth layer about a common centre. Applying the same rule to a selected object has two drawbacks. A shared image centre does not preserve the user's contact, and independently scaling slices of an object can change its internal shape. We instead translate a common contact and derive the corresponding scale. A planar rendering approximation is made only after estimating the motion.
+
+The earlier background compression study [7, Sections 3.4--3.6] refines boundary depth and scales a plane indexed by $n$ by $\exp[\gamma(n_f-n)]$ relative to a reference plane $n_f$. Its scaling ablation reports mean structural similarity of 0.5501 with exponential scaling and 0.5756 when scaling is disabled. These figures concern a focal-length transformation and cannot serve as relocation baselines. They motivate testing the scale law separately from boundary refinement, inpainting and blending. In the present task a stationary scene supplies the depth field and the selected object alone changes position.
+
+Monocular depth estimation supplies a dense field when stereo or active sensing is unavailable. Depth Anything V2 [9] provides a family of estimators with different training domains. A metric checkpoint is attractive because it exposes positive depth values. The calibration of one scene or camera can differ from another, especially for small objects near depth boundaries. Ratios cancel a common scale factor. They remain sensitive to spatially varying error and additive bias. Our comparison uses two metric checkpoints from the same model family on every image. It tests sensitivity to the learned depth field with a fixed editing operator.
+
+\subsection{Selection and image completion}
+
+Segment Anything [10] introduced a promptable segmentation model. MobileSAM [11] reduces the cost of the image encoder and retains a prompt-driven interface. An object mask has three roles in this problem. It sets the source width, determines the base of the moving cutout and excludes object pixels from support estimation. Selecting the wrong component can shift all three at once. Evaluating only annotated masks would remove this failure mechanism from the experiment.
+
+LaMa [12] uses large receptive fields to complete image regions, including large holes and repeated patterns. ObjectDrop [13] studies object removal and insertion using counterfactual supervision, addressing effects such as cast shadows that extend outside the visible object. Restoration influences the quality of a completed edit. A plausible fill can coexist with an incorrect displacement. We use a common restoration method in the colour examples and evaluate the geometric measurements before photometric blending.
+
+\subsection{Geometry-guided manipulation}
+
+GeoDiffuser [2] incorporates geometry into attention and feature transfer during diffusion editing. Diffusion Handles [3] lifts activations into a three-dimensional representation that can be projected after a transformation. In both cases, a transformation provides a useful intermediate interface between an editing request and the generated image. We study what a single drag can supply to that interface when the amount of motion towards the camera is unknown.
+
+DragGAN [14] updates a generated image by moving handles towards target locations while tracking features. FlowDrag [15] uses a mesh to guide a deformation field from drag constraints. Both illustrate that a handle can be a reliable image-space constraint while leaving the intended depth of a rigid contact unspecified. We restrict the motion to translation of one rigid object. This restriction makes the missing variable explicit and allows a comparison of possible surfaces at the same pixel.
+
+PixelMan [4] moves image content through pixel manipulation and generative refinement. For resizing, the method interpolates object pixels according to a resize factor before copying them. An automatic estimator of that factor could be tested upstream of such a renderer. The ReS examples distributed with PixelMan allow us to study this input separately by withholding the target width from the inference step.
+
+PhyEdit [5] combines a geometric preview with a learned editing model and joint two- and three-dimensional supervision. In Section 3.2 of the supplied version, the preview unprojects scene points, applies a transition and renders the displaced object. The released geometry routine accepts a destination depth as part of the target coordinate [16]. This interface is closely related to ours. We examine how a target depth could be proposed or queried when the available instruction terminates at a two-dimensional pixel. We make no assumption that every interface to PhyEdit requires a manual depth value.
+
+RoPEMover [6] manipulates depth-aware positional embeddings in a diffusion transformer. Its released interface permits spatial displacement, depth offset and scale controls or information from a destination mask. A target mask carries an extent that a single contact lacks. This difference also distinguishes our experiments from methods that evaluate movement with a prescribed destination box. We have not tested control transfer into either generative renderer.
+
+\subsection{Placement and task definition}
+
+Work on image composition [17] covers foreground extraction, placement, appearance adjustment and interactions with the background. BOOTPLACE [18] identifies suitable regions and associates objects with them. In our setting the horizontal and vertical coordinates are fixed by the user. A model can agree on those coordinates with high confidence and still disagree about which support they refer to. Region plausibility and support depth are complementary questions.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Information available during placement. The comparison concerns the geometric interface. Rendering quality is outside this categorisation.}
+\label{tab:literature}
+\begin{tabular}{@{}p{.22\linewidth}p{.345\linewidth}p{.35\linewidth}@{}}
+\toprule
+Method & Geometric information & Quantity of interest \\
+\midrule
+Single-view metrology [1] & Reference plane and vanishing geometry & Relative scene measurements \\
+GeoDiffuser [2] & Selected region and transformation & Image adhering to the transformation \\
+PixelMan [4] & Destination and resize factor for a resize edit & Replacement with appearance consistency \\
+PhyEdit [5,16] & Transition in the geometry routine & Spatially consistent edited scene \\
+RoPEMover [6] & Motion parameters or destination mask & Depth-aware generative relocation \\
+BOOTPLACE [18] & Object and candidate regions & Suitable placement regions \\
+This study & Mask, source depth prediction and destination pixel & Alternative contact depths and implied motion \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:literature} identifies the boundary of the comparison. The constituent geometry, depth predictor and renderer have established precedents. Our question concerns the value of separating the visible support from an extrapolated support and the cost of choosing between them. In particular, an estimator can fail either because neither candidate is accurate or because both are plausible and the wrong candidate is selected. A comparison of final images alone rarely identifies which failure occurred.
+\FloatBarrier
+
+\section{Proposed Methodology}
+
+\subsection{Overview of the proposed framework}
+
+Let $I$ be a colour photograph of width $W$ and height $H$. A selection yields a binary mask $M$ and a monocular predictor supplies an axial depth map $D$. Coordinates increase to the right and down, and positive camera depth increases away from the lens. The user specifies a destination pixel $q$. We interpret this point as the new base of the object. A drag interface that retains the original finger offset would have to convert its release position to this convention.
+
+Figure~\ref{fig:architecture} shows the implemented editor. The local and surface estimates provide alternative explanations of the depth field. The editor can use an automatic surface check, a same-surface instruction or an approach instruction. The experimental two-candidate estimator in Section 3.6 extends the surface branch. We evaluate its decision rule offline so that changing the interaction policy does not affect the comparison of image operators.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/translation.png}
+\caption{Implemented translation unit. The RGB input is the Torchvision gallery photograph [19]. The mask, depth, projected placement and colour output are model results. The sampling strips are schematic. The numerical example uses an explicit instruction to move closer.}
+\label{fig:architecture}
+\end{figure}
+
+The model assumes a stationary pinhole camera and a rigid object with a fixed physical size. In the photographic renderer, its visible appearance is treated as a front-facing layer at a representative contact depth. The assumption approximates small objects whose depth extent is modest relative to their distance. It can be poor for a long vehicle, a person bending forward or an object that turns during the move. A raised object with no visible support requires an additional prior.
+
+\subsection{Object selection and endpoint measurements}
+
+Let $(x,y,w,h)$ denote the upper-left coordinate and pixel counts of the smallest axis-aligned box enclosing the selection. We use the discrete contact
+\begin{equation}
+p=\left(x+\left\lfloor w/2\right\rfloor,\ y+h-1\right).
+\label{eq:base}
+\end{equation}
+This definition is reproducible for a supplied mask and can lie between the legs of a chair. It can also lie above the true contact when a foot is occluded. Modelling the lowest point as an observed physical contact would therefore overstate the available evidence.
+
+For a pixel $u$ we collect a rectangular set of samples with horizontal offsets from $-3$ to $3$ and vertical offsets from 0 to 4. Samples outside the image and invalid or nonpositive depths are discarded. The endpoint measurement is
+\begin{equation}
+d(u)=\operatorname{median}_{v\in\mathcal{N}(u),\,0<D(v)<\infty}D(v).
+\label{eq:patch}
+\end{equation}
+The first row includes the base itself. This convention can mix object and support pixels. We retain it as a local comparator and explicitly remove selected pixels from the plane fits. If no valid depth remains, the patch estimate is undefined. All benchmark maps passed the positivity checks.
+
+Depth is evaluated on the source photograph before object removal. Using the inpainted image for depth estimation would make the measurement depend on the restoration model. The two branches instead share the original mask and image while maintaining separate geometric and photometric representations.
+
+\subsection{Translation in camera coordinates}
+
+Write $\tilde u=(u_x,u_y,1)^\top$ for a homogeneous pixel, $K$ for the intrinsic matrix at the working resolution, and $Z_s$ and $Z_t$ for the true axial depths of the initial and intended contacts. The viewing rays intersect the two contacts at
+\begin{equation}
+ X_s=Z_s K^{-1}\tilde p,\qquad X_t=Z_t K^{-1}\tilde q.
+\end{equation}
+Defining $r=Z_t/Z_s$, their difference gives the translation and its signed axial component,
+\begin{equation}
+ T=Z_s K^{-1}(r\tilde q-\tilde p),\qquad
+ \frac{\Delta Z}{Z_s}=r-1.
+\label{eq:motion}
+\end{equation}
+For $r<1$ the object approaches the camera. A shared multiplication of both depths leaves $r$ unchanged and multiplies $T$ by the same factor. Consequently, an estimate of scale may be useful even when displacement in metres is unavailable. The editor reports the relative axial change. It supplies a camera vector only when given intrinsics, in the units of the depth prediction.
+
+For a visible point initially at $u$ and depth $\rho Z_s$, a constant translation through a fraction $t\in[0,1]$ of the path gives the homogeneous camera projection $\rho\tilde u+t(r\tilde q-\tilde p)$. Dividing by its final coordinate gives
+\begin{equation}
+ u(t)=\frac{\rho u+t(rq-p)}{\rho+t(r-1)}.
+\label{eq:point}
+\end{equation}
+The denominator must be positive. Under the planar approximation $\rho=1$, the contact and magnification are
+\begin{equation}
+ p(t)=\frac{(1-t)p+trq}{1-t+tr},\qquad s(t)=\frac{1}{1-t+tr}.
+\label{eq:path}
+\end{equation}
+At the endpoint, $u(1)=q+(u-p)/r$. The resulting scale is $s=1/r$. A fixed-width translation is the special case $r=1$. The solver also accepts a relative depth per point in Eq.~\ref{eq:point}. The colour compositor uses the planar endpoint warp. It cannot expose a previously unseen side of the object.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.96\linewidth]{figures/ray.png}
+\caption{Viewing geometry and projected scale. (a) A visible obstacle and a hidden floor contact lie on one ray. (b) Equal increments of three-dimensional travel yield unequal increments of image size. The three curves share the same initial width.}
+\label{fig:ray}
+\end{figure}
+
+The example in Fig.~\ref{fig:architecture} illustrates the difference between image interpolation and motion in space. The contact changes from $(310,385)$ to $(156,443)$ and the estimated depth ratio is 0.7334. At half travel, Eq.~\ref{eq:path} gives approximately $(244.84,409.54)$ and a scale of 1.154. Linear interpolation of the pixels gives $(233,414)$. The difference follows from the assumed constant velocity in space. No motion sequence was observed for this photograph.
+
+\subsection{Calibration from depth and image displacement}
+
+A simple physical approximation uses $d(p)/d(q)$ as the scale. Depth samples may correspond to different surfaces, and the predicted depth field may compress the range of distances in the image. We use a two-variable calibration to allow for such discrepancies. Let $w_s$ and $w_t$ be the source and target reference widths used for training. We define
+\begin{equation}
+ x_D=\log\frac{d(p)}{d(q)},\qquad x_v=\frac{q_y-p_y}{H},
+ \qquad y=\log\frac{w_t}{w_s}.
+\end{equation}
+Coefficients are estimated only from training pairs using ordinary least squares,
+\begin{equation}
+ (\hat a,\hat b)=\underset{a,b}{\operatorname{argmin}}\,
+ \sum_{i\in\mathcal{T}}(y_i-a x_{D,i}-b x_{v,i})^2,\qquad
+ \hat s=\exp(\hat a x_D+\hat b x_v).
+\label{eq:cal}
+\end{equation}
+Omitting the intercept produces unit scale for identical contacts. The log representation also changes sign when the same two measurements are exchanged. Separate photographs of the two positions need not preserve the measurements. We examine this property empirically.
+
+The effective target depth for the calibrated motion is $d(p)/\hat s$. We keep $d(q)$ as a separate visibility reference. A coefficient that reduces apparent size errors is not a measurement of where an intervening surface begins. This distinction matters when a nearer object should occlude the pasted layer.
+
+The depth-only and vertical-only ablations set one coefficient to zero and refit the other. The joint predictor uses independent outdoor and indoor log-depth ratios with a shared vertical term. Each model has at most three parameters. The simplicity of these controls makes it possible to determine whether a second checkpoint supplies information that a change in slope could already explain.
+
+\subsection{Robust estimation of a supporting plane}
+
+\subsubsection{Image-space representation}
+
+For a plane with normal $n$ satisfying $n^\top X=d_\pi$ and $d_\pi\ne 0$, substitution of the camera ray gives
+\begin{equation}
+ Z(u)^{-1}=\frac{n^\top K^{-1}\tilde u}{d_\pi}.
+\label{eq:inverse}
+\end{equation}
+Inverse depth is affine in image coordinates. We fit this function directly, without recovering the normal or requiring the focal length. With radius $R=\max(4,\operatorname{round}(0.045\min(H,W)))$, define a centred design vector
+\begin{equation}
+ h(u)=\left((u_x-p_x)/R,\ (u_y-p_y)/R,\ 1\right)^\top .
+\end{equation}
+The fitted inverse depth at $u$ is $h(u)^\top\theta$. Centring the coordinates near the source keeps the numerical scale of the intercept separate from the full image coordinates.
+
+\subsubsection{Paired sampling regions}
+
+We parameterise the line between the two contacts as $c(t)=p+t(q-p)$. For a fitting fraction $\lambda$, we sample 17 stations $t_j=\lambda j/16$ for $j=0,\ldots,16$. At each station, each side contributes a grid of six columns and five rows,
+\begin{equation}
+ u_{jkl}^{\pm}=\operatorname{round}
+ \left[c(t_j)+R\left(\pm(o+0.45+0.22k),\ 0.15+0.30l\right)^\top\right],
+\label{eq:strip}
+\end{equation}
+where $k=0,\ldots,5$, $l=0,\ldots,4$ and the initial offset $o$ is zero. The columns are displaced horizontally in image coordinates. They are not rotated into a frame normal to the path. The downward offset favours visible floor pixels beneath the object and imposes a bias towards upright views.
+
+Each side supplies at most 510 visits. We discard samples inside $M$, outside the frame or at invalid depths. Repeated visits to a pixel retain their multiplicity. The two fits can share scene structure and may be correlated, particularly for nearly horizontal travel. Agreement serves as a consistency test and has no interpretation as independent statistical confirmation.
+
+\subsubsection{Robust regression and acceptance}
+
+For measured depth $z_i$ and design row $h_i^\top$, the dimensionless residual $e_i=z_i h_i^\top\theta-1$ measures relative inverse-depth discrepancy. The solution is updated for six iterations using
+\begin{equation}
+ \theta^{(j+1)}=\underset{\theta}{\operatorname{argmin}}\,
+ \sum_i \omega_i^{(j)}(z_i h_i^\top\theta-1)^2,\qquad
+ \omega_i^{(j+1)}=\frac{1}{1+(e_i^{(j+1)}/0.04)^2}.
+\label{eq:irls}
+\end{equation}
+Initial weights are one. Cauchy weighting reduces the influence of samples far from the current fit. If most samples lie on an obstacle, the robust solution can still select that obstacle. We therefore test coverage as well as the residual.
+
+Partition each sampled path into thirds. We require at least 40 visits on each side, at least 12 in each third and a rank-three design. In every third, 70\% or more of the residual magnitudes must be below 0.08. The endpoint inverse depths must be positive. For two positive estimates $a,b$ define
+\begin{equation}
+ A(a,b)=\max(a/b,b/a).
+\end{equation}
+We require $A\leq 1.12$ for left and right depth estimates at the start and end of the fitted interval. Accepted estimates are combined by their geometric mean. The thresholds are engineering choices. Their meaning is tied to the noise and sampling convention above.
+
+\subsection{Two candidate translations from a partial path}
+
+Figure~\ref{fig:choice} shows how we retain two alternatives before committing to a destination. A difficulty with fitting the entire path is that the final portion is the area most likely to contain an obstruction. Losing that portion increases extrapolation distance but can remove most contaminated samples. We evaluate this trade-off by varying the fraction $\lambda$ of the path used in Eq.~\ref{eq:strip}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/choice.png}
+\caption{Two-candidate extension evaluated offline. The source-side strips estimate a continuation beyond the visible destination. A budgeted policy ranks candidate separations before assigning questions.}
+\label{fig:choice}
+\end{figure}
+
+For each strip let $\nu_0$ and $\nu_\lambda$ be its fitted inverse depths at $p$ and $c(\lambda)$. Because Eq.~\ref{eq:inverse} is affine, the predicted inverse depth at the drop is
+\begin{equation}
+ \nu_1=\nu_0+\frac{\nu_\lambda-\nu_0}{\lambda}.
+\label{eq:extend}
+\end{equation}
+For $\lambda=1/2$ this reduces to $2\nu_{1/2}-\nu_0$. The same expression shows why using an arbitrarily short segment can be unstable. An additive error in $\nu_\lambda$ is amplified by $1/\lambda$. We check positivity and left--right agreement again after extrapolation. The geometric mean source estimate $\hat Z_s$ must also agree with $d(p)$ within a factor of 1.12.
+
+An accepted fit gives two possible depths. The observed candidate uses $\hat Z_A=d(q)$. The continued candidate uses $\hat Z_B=1/\sqrt{\nu_1^+\nu_1^-}$. Both share $\hat Z_s$. Their translations follow Eq.~\ref{eq:motion}. When any required check fails we use $d(p)$ and $d(q)$ for both candidates. This fallback makes the algorithm return a prediction on every valid map while preserving a record of where the hypotheses collapsed.
+
+The midpoint policy averages translations in camera coordinates. As the two destination points lie on one ray, averaging their depths gives the same result. In terms of scales this yields
+\begin{equation}
+ \hat Z_M=\tfrac12(\hat Z_A+\hat Z_B),\qquad
+ \hat s_M=\frac{2}{\hat s_A^{-1}+\hat s_B^{-1}}.
+\label{eq:harmonic}
+\end{equation}
+The harmonic mean follows from averaging depths. An arithmetic average of image scales would select a different position. A midpoint can lie in empty space or inside a solid object. We use it to study displacement loss, without assuming that it is an acceptable physical placement.
+
+\subsection{Ambiguity and the value of a surface choice}
+
+Suppose an observation $O=(I,M,D,p,q,K)$ admits two intended translations $T_A$ and $T_B$ with equal probability. A rule using only $O$ returns the same estimate $\hat T$ under both interpretations. The triangle inequality gives
+\begin{equation}
+ \frac{\|\hat T-T_A\|_2+\|\hat T-T_B\|_2}{2}
+ \ \geq\ \frac{\|T_A-T_B\|_2}{2}.
+\label{eq:bound}
+\end{equation}
+The same bound holds in expectation for a randomised rule whose randomness is independent of the hidden intention. Every point on the segment between the two true translations attains equality for this balanced mean loss. Only the midpoint minimises the maximum of the two distances when the endpoints differ. With unequal priors, the more probable endpoint minimises mean Euclidean distance and the corresponding bound is the separation times the smaller prior.
+
+For estimated candidates the separation is
+\begin{equation}
+ g=\|\hat T_A-\hat T_B\|_2=
+ |\hat Z_A-\hat Z_B|\,\|K^{-1}\tilde q\|_2.
+\label{eq:gap}
+\end{equation}
+If both contacts were exact and a binary choice were incorrect with probability $\epsilon$, responding to the choice would incur expected error $\epsilon g$. The reduction relative to the midpoint would be $(1/2-\epsilon)g$. With equal response reliability and equal interaction cost, ranking scenes by decreasing $g$ maximises the sum of these idealised reductions for a fixed number of questions. In the experiment we rank estimated candidates. The true endpoints enter scoring only.
+
+This argument has three boundaries. First, the calculation assumes two alternatives. A scene may contain more, or the desired position may be suspended above every surface. Second, a small estimated separation can indicate that both hypotheses failed together. Third, a metric ranking across images requires comparable camera and depth units. We therefore measure the interaction policy in calibrated synthetic scenes. The photographic study measures the obtainable width accuracy of the candidates without assigning a metric value to their separation.
+
+\subsection{Full-path controls and direction conditioning}
+
+The full-path surface check uses $\lambda=1$. It allows a plane to replace the calibrated prediction only when both strips agree, the fitted source agrees with the source patch and the predicted destination is more than 1.25 times as deep as the observed patch. This last condition represents a possible foreground obstruction. The same-surface variant removes that condition and retries both strips with $o=1.5$ if the initial estimates fail. It uses the local depth ratio when neither fits. We added the outer retry after inspecting preliminary simulations. These controls have different fallback rules from the partial-path ablation.
+
+A weaker instruction is that the object should approach the camera. Let $L=\log s$ have a working Gaussian error model with centre $\mu$ given by the selected log-scale estimate. Let $d_i^\ast=\|q_i-p_i\|_2/\sqrt{H_i^2+W_i^2}$. We fit the spread on nonzero training drags with residuals from Eq.~\ref{eq:cal},
+\begin{equation}
+ c=\frac{\operatorname{median}_i\left(|y_i-\hat a x_{D,i}-\hat b x_{v,i}|/
+ \sqrt{d_i^\ast}\right)}{0.67448975},\qquad \sigma=c\sqrt{d^\ast}.
+\end{equation}
+The constant is the median absolute value of a standard normal variable. This empirical specification permits greater dispersion for longer moves. We do not claim calibrated probabilities. Conditioning on $L>0$ and solving for the median of the truncated distribution gives
+\begin{equation}
+ L_+=\mu-\sigma\Phi^{-1}\!\left(\tfrac12\Phi(\mu/\sigma)\right),\qquad
+ \hat s_+=\exp(L_+),
+\label{eq:positive}
+\end{equation}
+where $\Phi$ denotes the standard normal distribution function. At zero travel the solver returns the original scale. A conditional median is motivated by absolute log loss. It need not minimise percentage width error. We compare it with clipping to unit scale and with the training median among enlargements. The latter uses direction information without looking at the source depth.
+
+\subsection{Image restoration and occlusion-aware compositing}
+
+We dilate $M$ by an elliptical kernel of radius $\operatorname{clip}(\operatorname{round}(0.025\max(w,h)),2,12)$ pixels. Big-LaMa fills the resulting hole. Its output is copied only into the dilated mask, giving the restored background $B$. The original image is premultiplied by its binary opacity before bilinear warping. This avoids drawing background colours into the resized edge.
+
+Let $\mathcal{W}$ denote the endpoint warp from Eq.~\ref{eq:path}. For a visibility reference $Z_v$, a pixel outside the original selection is treated as an occluder if its positive depth is below $0.95Z_v$. Let $V(u)$ be zero on these occluders and one elsewhere. The displayed result is
+\begin{equation}
+ I_{\mathrm{out}}= V\,\mathcal{W}(M I)+\bigl(1-V\,\mathcal{W}(M)\bigr)B .
+\label{eq:render}
+\end{equation}
+Where a plane is selected as a physical support its fitted depth supplies $Z_v$. The calibrated rule retains the local visibility depth. The old mask is excluded from occlusion tests because its depth belongs to the removed object. This treatment cannot recover the depth of hidden structures inside the hole. A stationary, unit-scale edit returns the input exactly.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Parameters of the geometric unit. All pixel counts refer to the working resolution.}
+\label{tab:settings}
+\begin{tabular}{@{}p{.39\linewidth}p{.55\linewidth}@{}}
+\toprule
+Component & Value or rule \\
+\midrule
+Local depth & Median in a $7\times5$ patch including the base row \\
+Plane samples & 17 stations, two $6\times5$ grids per station \\
+Path fraction & $0.50$, $0.75$ or $1.00$ in the candidate study \\
+Robust estimation & Six updates, Cauchy scale 0.04 \\
+Coverage & 40 visits per strip, 12 per third, rank three \\
+Fit consistency & At least 70\% below 0.08 in each third \\
+Depth agreement & Maximum ratio 1.12 between estimates \\
+Full-path override & Destination deeper than $1.25d(q)$ \\
+Outer retry & Additional horizontal offset of $1.5R$ \\
+Visibility & Hide positive depths below $0.95Z_v$ outside $M$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Experiments and Results}
+
+\subsection{Experimental setup}
+
+\subsubsection{Photographic data and endpoint protocol}
+
+We use the ReS paired photographs [20] with the task manifest and masks distributed by PixelMan [21]. The manifest specifies 162 directed moves on 100 pairs. Sixty-two pairs provide both directions and 38 provide one. The two directions of a pair reuse visual content. We treat the pair as the grouping unit throughout fitting and resampling.
+
+For each direction we load the source photograph without orientation correction and resize it by area interpolation to a long edge of 384 pixels, preserving aspect ratio. Binary masks are thresholded above 127 and resized by nearest-neighbour interpolation. The source reference is the visible mask. For 38 directions a target annotation describes the full object, including occluded regions. Where available, this amodal extent defines the destination width and contact. The remaining 124 directions use the visible target extent. The visible target mask is used for overlap in both cases.
+
+The experimental drop is the bottom centre of the reference target extent. It provides two integers to each estimator. The target image, target width and remaining shape are withheld from prediction. Nevertheless the point is derived from the target and can encode some information about its size. It represents an accurate simulated contact. It gives no estimate of how carefully a person would place a finger on the screen. Section 4.10 examines perturbations of this choice.
+
+We use three levels of source information. The supplied mask isolates the estimation step. The simulated point is the maximum of a distance transform inside the source annotation. For this positive point MobileSAM selects its highest-scoring proposal containing the point and covering less than 98\% of the frame. In the box experiment we extend each side of the visible reference box by a fraction of that dimension and clip the box to the frame. A single mask is decoded. These prompts depend on the annotation. None was drawn by a study participant.
+
+\subsubsection{Fitting and model comparison}
+
+A pair numbered $j$ enters test fold $(j-1)\bmod 5$. Each test fold holds out 20 pairs. The numbers of training moves are 130, 130, 126, 131 and 131. We train each calibration using supplied source masks and apply the same coefficients to the other prompts. A point selection therefore tests transfer of the calibration to imperfect masks. The deployed all-data fit is excluded from the cross-validated photographic scores.
+
+We recomputed depth on every source with both indoor and outdoor metric ViT-S checkpoints of Depth Anything V2. The network input has long edge 518 and the other dimension rounded to a multiple of 14. We use cubic interpolation, RGB channel means $(0.485,0.456,0.406)$ and standard deviations $(0.229,0.224,0.225)$. The output is bilinearly resized to the working grid. All 324 inference outputs were finite and positive. Outdoor predictions agreed with the original cache to the specified numerical tolerance. Masks, image size, contacts, test folds and error definitions are held fixed across checkpoints.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Experimental configuration and independent units of analysis. Multiple methods on a single contact are paired measurements.}
+\label{tab:setup}
+\begin{tabular}{@{}p{.35\linewidth}p{.59\linewidth}@{}}
+\toprule
+Item & Configuration \\
+\midrule
+Photographs & 100 ReS pairs, 162 directed moves, five pair folds \\
+Target extent & 38 full-object and 124 visible-only targets \\
+Selection & Supplied masks, simulated points and padded boxes \\
+Depth & Indoor and outdoor Depth Anything V2 ViT-S, ONNX \\
+Geometric stress tests & 200 development and 200 stress configurations, five conditions each \\
+Ambiguity study & 400 configurations plus 400 robustness configurations, each with two intentions \\
+Photographic resampling & 10,000 paired draws of photo pairs per contrast \\
+Processor & AMD EPYC 9V74 cloud CPU, four CPU cores by quota \\
+Libraries & Python 3.12, NumPy 2.2.6, PyTorch 2.7.1 CPU, ONNX Runtime 1.22.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Controlled geometry and competing intentions}
+
+The analytic generator uses a $320\times240$ image, centred principal point and equal focal lengths sampled uniformly between 240 and 380 pixels. For a support plane $Y+\alpha X+\beta Z=h$, sample $h$ uniformly from $[1.2,1.8]$ metres, $\alpha$ from $[-0.075,0.075]$ and $\beta$ from $[0.12,0.22]$. The ray intersection gives the contact
+\begin{equation}
+ X(u)=\frac{h K^{-1}\tilde u}{(\alpha,1,\beta)K^{-1}\tilde u}.
+\end{equation}
+Horizontal coordinates are drawn from 54 to 265 pixels, source rows from 108 to 140 and target rows from 176 to 220, inclusive. A circle of radius 12 pixels is tangent to the chosen source base. It has constant depth equal to that of the source contact. All generated translations approach the camera. Depth away from the contacts is capped by flooring the plane denominator at 0.01.
+
+Each base configuration gives five conditions. The ideal scene uses exact plane depths. The noisy scene multiplies each depth by $\exp(\eta)$ with independent $\eta\sim\mathcal{N}(0,0.015^2)$. For the obstruction, a rectangle extends from 32 pixels above the drop to five pixels below it. Its depth is a uniform fraction from 0.45 to 0.75 of the floor depth at the drop. The same depth array defines two conditions. The intended contact is either the floor behind the rectangle or the observed front surface. The final condition multiplies depths from the middle row of the movement downwards by 0.72 to create a step.
+
+The first two runs use random seeds 202601 and 202602, with 200 configurations per seed. The first uses blocker half-widths from 3 to 15 pixels and the second from 3 to 25. We use the second range and seed 202603 for 400 additional configurations in the two-intention experiment. For each we verify that the hidden and front arrays are identical and score both labels with equal weight. These are analytic depth maps. No depth network is evaluated on the simulated cases. Changing the seed tests sampling variability within the generator, while holding its structural assumptions fixed.
+
+\subsection{Evaluation metrics}
+
+\subsubsection{Apparent size and silhouette}
+
+Let $w_i$ be the actual selected width, $w_i^\ast$ the reference destination width and $s_i$ the predicted scale. Define $b_i=s_iw_i/w_i^\ast$ before clipping the warp to the image. We report the mean absolute percentage error (MAPE), median absolute percentage error, mean absolute log error and number of hits within 10\%,
+\begin{equation}
+ E_w=\frac{100}{N}\sum_i |b_i-1|,\qquad
+ E_{\log}=\frac{1}{N}\sum_i|\log b_i|,\qquad
+ H_{10}=\sum_i\mathbf{1}\{|b_i-1|\leq0.10\}.
+\end{equation}
+A factor-of-two overestimate incurs 100\% percentage error, whereas a factor-of-two underestimate incurs 50\%. The log metric assigns equal loss. Reporting both avoids interpreting an improvement on small targets as a uniform improvement at all scales. For point and box selections, an error in $w_i$ enters this metric even when $s_i$ is correct.
+
+For the rendered opacity mask $P_i$ thresholded above 0.5 and the visible target $G_i$, we compute
+\begin{equation}
+ J_i=\frac{|P_i\cap G_i|}{|P_i\cup G_i|},\qquad
+ e_{c,i}=\|\operatorname{centroid}(P_i)-\operatorname{centroid}(G_i)\|_2.
+\end{equation}
+Centroid distance is in working pixels. We report it for nonempty predictions. All main-table predictions were nonempty. The centroids are not supplied to the estimator. Their error responds to size, shape and visibility even when the base is fixed. For these measurements the renderer can process blank RGB buffers because neither colour nor hole filling enters opacity. A separate colour audit checks this equivalence.
+
+\subsubsection{Physical displacement and interpolation}
+
+Only analytic scenes supply independently known contact coordinates. For estimated and true translations $\hat T_i,T_i$, define
+\begin{equation}
+ E_T=\frac{1}{N}\sum_i\|\hat T_i-T_i\|_2,\qquad
+ E_Z=\frac{1}{N}\sum_i|\hat T_{i,z}-T_{i,z}|.
+\end{equation}
+Both use metres. For midpoint error we compare the predicted contact at $t=0.5$ to the projection of $(X_s+X_t)/2$ obtained directly from the generator. This calculation checks the assumed interpolation under a straight three-dimensional displacement. It does not validate the trajectory a person would choose. For the two-intention study each scene contributes the average of its front and hidden errors.
+
+\subsubsection{Photometric preservation and statistical uncertainty}
+
+For a common evaluation region $\Omega$ we pool the squared RGB difference across all images and channels before computing
+\begin{equation}
+ \mathrm{PSNR}_{\Omega}=10\log_{10}\frac{255^2}{\mathrm{MSE}_{\Omega}} .
+\end{equation}
+On background pixels outside the union of visible source and destination masks the reference is the source photo. On vacated pixels inside the source mask and outside the target we use the destination photo. Slight camera or lighting changes affect the latter comparison. An unchanged photograph can score perfectly on background preservation while failing to move the object.
+
+For paired photographic differences we draw photo pairs with replacement 10,000 times and include all available directions of each sampled pair. Each replicate uses the mean over its moves. We report the 2.5th and 97.5th percentiles. For subsets the sampling frame contains pairs contributing to that subset. Cross-validated predictions remain fixed, so intervals omit variation from refitting. For the ranking analysis we resample whole synthetic scenes and recompute the ordering within each replicate. The comparisons are exploratory and intervals are unadjusted for multiple comparisons.
+
+\subsection{Main quantitative comparison}
+
+Table~\ref{tab:main} compares automatic predictions on identical contacts with supplied masks. The cursor control estimates source depth from a small support neighbourhood below the mask and uses the single depth at the drop. It returns unit scale when source depth cannot be resolved. This fallback is used once in the supplied-mask condition. The patch rule instead uses Eq.~\ref{eq:patch} at both ends. The full-path plane rule uses accepted strip estimates and otherwise falls back to the patch ratio.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Automatic placement and surface assumptions on all 162 photographic moves with supplied masks and outdoor depth. Lower errors and higher overlap are preferable. The last row assumes continued support on every move.}
+\label{tab:main}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Estimator & $E_w$ (\%) & $E_{\log}$ & $H_{10}$ & Mean IoU & Centroid (px) \\
+\midrule
+Fixed size & 41.13 & 0.336 & 30 & 0.432 & 20.93 \\
+Cursor with fallback & 30.16 & 0.264 & 48 & 0.501 & 16.76 \\
+Endpoint patches & 31.79 & 0.271 & 52 & 0.495 & 17.45 \\
+Depth-only fit & 31.03 & 0.262 & 64 & 0.502 & 17.45 \\
+Depth and vertical drag & 30.46 & 0.265 & 54 & 0.507 & 16.72 \\
+Full-path plane or patch & 32.24 & 0.277 & 51 & 0.493 & 17.60 \\
+Selective surface check & 30.70 & 0.268 & 53 & 0.507 & 16.74 \\
+Same surface with retry & 32.12 & 0.275 & 51 & 0.494 & 17.55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Relative to fixed size, the combined calibration reduces mean width error by 10.68 percentage points (95\% interval for the difference $-18.46$ to $-4.00$). Mean IoU increases by 0.075 (0.051 to 0.100). The corresponding width difference relative to the cursor control is $+0.30$ points ($-2.86$ to $+4.15$). A straightforward depth rule already captures most of the improvement over a fixed-size cutout.
+
+The choice of loss changes the ranking. The depth-only fit has 64 hits compared with 54 for the combined calibration. It also has slightly lower absolute log error. A rule that reduces large percentage errors need not maximise the number of visually close matches. The selective check accepts the initial plane agreement test on 82 moves, yet replaces the calibration on only two. It increases mean error by 0.24 points. Two interventions provide little evidence about behaviour in scenes with a genuine hidden floor.
+
+\subsection{Comparison of depth checkpoints}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Matched checkpoint experiment. Each row uses the same 162 moves. Median and mean errors are percentages. The final two columns use point-prompted MobileSAM masks with coefficients fitted on supplied masks.}
+\label{tab:depth}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Supplied mask} & \multicolumn{2}{c}{Point selection} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+Predictor & Mean & Median & Hits & Mean & Median \\
+\midrule
+Vertical displacement only & 33.04 & 19.90 & 41 & 62.46 & 29.37 \\
+Outdoor ratio & 31.79 & 17.01 & 52 & 63.81 & 29.22 \\
+Indoor ratio & 34.20 & 14.38 & 62 & 101.81 & 27.17 \\
+Outdoor with drag & 30.46 & 16.11 & 54 & 61.22 & 29.29 \\
+Indoor with drag & 32.00 & 19.45 & 56 & 69.96 & 29.42 \\
+Both depths with drag & 31.63 & 16.33 & 57 & 63.47 & 29.34 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With supplied masks, indoor calibration exceeds outdoor calibration by 1.54 percentage points ($-1.87$ to $+5.60$). Joint fitting differs from the outdoor fit by $+1.17$ points ($-0.08$ to $+3.14$). Neither difference establishes a consistent advantage. The indoor coefficient in the joint model ranges from $-0.128$ to $0.414$ across folds. Two folds assign the indoor cue a negative weight. The instability cautions against interpreting the weights as physical contributions.
+
+With point selections, the indoor fit incurs 8.74 points more error than the outdoor fit (1.62 to 17.51). The raw indoor ratio gives a median error of 27.17\% but a mean of 101.81\%. Large overestimates dominate the average. In pair 55, direction 1, the required width ratio relative to the point selection is 0.146, but the raw indoor estimate is 2.518. This single edit incurs 1626.5\% error. We retain it in every aggregate for that condition. The much smaller difference between the calibrated medians, 29.42\% and 29.29\%, shows why a comparison based solely on one average would be misleading.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/checkpoints.png}
+\caption{Empirical fractions of edits within a specified width tolerance. Curves include all 162 moves in the denominator and show tolerances up to 80\%. Outdoor, indoor and joint labels indicate fitted models with vertical drag.}
+\label{fig:depth}
+\end{figure}
+
+The checkpoints share an architecture. These results compare their behaviour within the relocation pipeline. They do not measure general depth accuracy on labelled indoor and outdoor scenes. ReS provides no per-pixel metric reference for this experiment, and we did not select a checkpoint by viewing a destination image.
+
+\subsection{Direction conditioning and component ablation}
+
+To study foreground movement we partition the directed edits using the reference ratio of target to supplied source width. Growth exceeds 1.10, shrinkage is below 0.90 and the remaining moves form a stable group. The grouping is for evaluation. It is distinct from the hit rule, whose denominator is the target width.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Width error (\%) by reference size change. All rows use supplied masks with no direction instruction.}
+\label{tab:groups}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Rule & Growth ($n=58$) & Stable ($n=30$) & Shrinkage ($n=74$) \\
+\midrule
+Fixed size & 27.35 & 5.42 & 66.42 \\
+Calibrated & 22.52 & 13.09 & 43.73 \\
+Surface check & 22.78 & 13.87 & 43.73 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:groups} shows that shrinkage accounts for a large part of the aggregate reduction. For stable moves fixed size is more accurate. This suggests that a placement system should be evaluated for unnecessary scaling, even when an application emphasises enlargement.
+
+For the growth group we simulate an explicit request to move closer. The comparison includes a constant equal to the training fold's median ratio among all ratios above one. It uses no feature of the test image. The clipping controls replace an estimate below one by one. We also remove the plane override from the conditioned method while keeping the distributional correction fixed.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mean width error (\%) for the 58 enlargements. The first two controls receive no direction instruction. The box adds 10\% of each source dimension on each side.}
+\label{tab:growth}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Supplied mask & Point & Padded box \\
+\midrule
+Fixed size & 27.35 & 61.76 & 28.08 \\
+Depth and drag & 22.52 & 53.31 & 25.06 \\
+\midrule
+Clipped cursor & 19.92 & 57.03 & 23.05 \\
+Clipped calibration & 20.33 & 57.00 & 23.99 \\
+Training median growth & 15.43 & 60.52 & 21.29 \\
+Conditioned without plane & 16.99 & 57.96 & 23.06 \\
+Conditioned with plane & 17.08 & 57.96 & 23.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Conditioning improves the supplied-mask result by 5.43 points relative to the unconstrained fit ($-7.99$ to $-3.11$). Against the training median the difference is $+1.66$ ($-2.04$ to $+5.98$). Removing the plane override changes error by only 0.09 points in favour of removal. Thus the gain relative to the unconstrained calibration is primarily associated with the supplied direction and the distributional correction.
+
+With a simulated point, the difference relative to unconstrained calibration becomes $+4.65$ ($-3.54$ to $+15.35$). The padded box gives $-2.00$ ($-4.92$ to $+0.94$). The growth instruction can amplify the effect of an overlarge selection. Applying it deliberately to the 74 shrinking moves increases the supplied-mask error from 43.73\% to 92.18\%. Reference growth is a proxy for a correct instruction. It does not establish that a model inferred the user's intention or that the physical movement was necessarily towards the camera.
+\FloatBarrier
+
+\subsection{Controlled three-dimensional translation}
+
+The analytic scenes allow the same estimated scales to be evaluated as physical displacements. We convert a scale-only control into a translation using the common source patch depth and the known intrinsic matrix. The single-pixel comparator samples both contacts directly. The plane estimator uses its own fitted source depth. This distinction affects vector error because an inaccurate source depth scales the entire displacement.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Mean three-dimensional translation error in metres on the second simulation seed. Each condition contains the same 200 base configurations. The pixel and patch controls differ in spatial averaging.}
+\label{tab:physical}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Condition & Pixel & Patch & Calibration & Surface check & Same surface \\
+\midrule
+Ideal plane & $<0.001$ & 0.321 & 1.146 & 1.146 & $<0.001$ \\
+Noisy plane & 0.128 & 0.325 & 1.150 & 1.150 & 0.017 \\
+Hidden floor & 1.560 & 1.224 & 0.461 & 0.397 & 0.830 \\
+Visible obstruction & 0.117 & 0.379 & 1.532 & 1.517 & 0.762 \\
+Depth step & 0.123 & 0.340 & 1.428 & 1.428 & 0.340 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The single-pixel rule recovers the ideal contacts to numerical precision. The patch is biased even without noise. Its vertical window extends below the contact, so a sloped floor supplies systematically nearer samples. Reducing random noise by pooling pixels does not remove this error. The full-plane fit recovers the true contact on the ideal scene and suppresses noise on the continuous plane.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Error decomposition on the noisy plane and hidden floor. Each cell reports mean axial error in metres followed by projected midpoint error in pixels. The motion model is constant velocity in camera coordinates.}
+\label{tab:mid}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Rule & Noisy plane ($E_Z$, px) & Hidden floor ($E_Z$, px) \\
+\midrule
+Single pixel & 0.123,\ 0.385 & 1.483,\ 10.341 \\
+Patch & 0.314,\ 0.516 & 1.108,\ 9.674 \\
+Calibration & 1.118,\ 5.233 & 0.413,\ 2.570 \\
+Surface check & 1.118,\ 5.233 & 0.356,\ 2.148 \\
+Same surface & 0.017,\ 0.037 & 0.758,\ 6.453 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The physical controls demonstrate a reversal. For a hidden floor, the selective check reduces vector error relative to the single pixel by 1.163 m. When the front surface is intended, the same decision increases it by 1.400 m. These two rows have identical measurements and the same predictions for each method. Changing only the label changes which estimator appears preferable.
+
+In the hidden-floor condition the same-surface mode obtains 27 inner fits and 41 additional outer fits. The other 132 cases use local fallback. The corresponding mean vector error rises from 0.586 m on the first seed to 0.830 m on the wider-obstruction run. The seeds also differ in the underlying draws, so this comparison cannot isolate the effect of blocker width. It motivated the following matched experiment on the length of the sampled segment.
+
+\subsection{Partial-path fitting and interaction budget}
+
+\subsubsection{How much of the drag should be fitted?}
+
+We evaluate the two-candidate rule on 400 new analytic configurations with equally weighted intentions. All three fractions use exactly the same scene draws. The continued candidate uses the depth extrapolated from its strip fits. If there is only one accepted depth, both choices return the local motion. No observation is discarded.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Effect of the fitted path fraction. Errors are balanced mean translation distances in metres. Correct and reversed use the simulated surface label and its opposite, respectively. Neither is an automatic estimator.}
+\label{tab:fraction}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Fraction & Two fits accepted & Observed & Continued & Midpoint & Correct & Reversed \\
+\midrule
+0.50 & 330/400 & 0.766 & 0.764 & 0.758 & 0.155 & 1.375 \\
+0.75 & 170/400 & 0.770 & 0.769 & 0.766 & 0.454 & 1.085 \\
+1.00 & 71/400 & 0.776 & 0.776 & 0.775 & 0.638 & 0.914 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The mean lower bound from Eq.~\ref{eq:bound} is 0.7572 m. At half-path fitting the estimated midpoint gives 0.7582 m. The small gap indicates that the automatic estimate is close to the segment joining the two intended translations in this construction. It does not establish that the midpoint coincides with either support. A system optimised directly for balanced Euclidean error can perform well by returning a physically implausible compromise.
+
+At $\lambda=0.5$, selecting the observed estimate for a front contact gives 0.064 m mean error. Selecting the continued estimate for a hidden contact gives 0.247 m. Their average is 0.155 m. The hidden-contact term includes failed fits, for which the algorithm cannot act on a correct instruction. As the sampled path extends into the obstruction, fewer alternatives survive the consistency tests. The benefit of asking is reduced accordingly. An earlier obstacle or a curved surface could reverse the advantage of short fitting intervals. The position of the obstruction in our generator favours the beginning of the path.
+
+\subsubsection{Which scenes benefit from an additional choice?}
+
+We rank the half-path alternatives using Eq.~\ref{eq:gap}. For a budget of $k$ questions, the $k$ largest positive separations receive the simulated surface label. All other scenes use the midpoint policy. A matched control selects the same number uniformly without replacement from the 330 cases with distinct candidates. Its reported error is the exact expectation over these random subsets. This control avoids wasting questions on collapsed alternatives. For an error probability $\epsilon$ we average the losses under correct and reversed choices with weights $1-\epsilon$ and $\epsilon$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Interaction budget on 400 synthetic scenes. All entries after the first column are mean vector errors in metres. Random selection and the first ranked column assume correct responses.}
+\label{tab:budget}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Queries & Random & Ranked & 10\% wrong & 25\% wrong & 50\% wrong \\
+\midrule
+0 & 0.758 & 0.758 & 0.758 & 0.758 & 0.758 \\
+40 & 0.685 & 0.650 & 0.671 & 0.704 & 0.759 \\
+100 & 0.576 & 0.515 & 0.564 & 0.638 & 0.760 \\
+200 & 0.393 & 0.328 & 0.415 & 0.545 & 0.763 \\
+300 & 0.210 & 0.186 & 0.302 & 0.475 & 0.765 \\
+330 & 0.155 & 0.155 & 0.277 & 0.460 & 0.765 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 100 questions, the ranked policy reduces mean error by 0.060 m relative to random eligible selection (95\% scene bootstrap interval 0.055 to 0.066 m). At 200 questions the reduction is 0.065 m (0.058 to 0.071 m). The advantage necessarily vanishes when all distinct alternatives are queried. At a 50\% response error rate, the policy slightly exceeds midpoint error. Estimated endpoints need not lie precisely on the line segment between the true contacts, so a random choice can be worse than averaging.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.96\linewidth]{figures/budget.png}
+\caption{Effect of response reliability. The horizontal axis refers to all 400 scenes. Only 82.5\% produce distinct alternatives. The dashed line is random allocation among those alternatives with correct responses. The responses are simulated.}
+\label{fig:budget}
+\end{figure}
+
+A practical editor encounters one scene at a time. The batch ordering used here assumes access to the set of proposed edits before allocation. An online implementation would need a threshold learned on a separate sample and a cost for interrupting the user. We have no measured response reliability or interaction time. The experiment quantifies a possible gain under specified assumptions.
+
+\subsubsection{Sensitivity to correlated depth bias and obstruction height}
+
+The initial experiment gives the estimator an accurate floor model near the source. We test this assumption on a separate set of 400 configurations using seed 202604. Each configuration is evaluated under four matched conditions. First we repeat the original generator. Next we move the top of the obstruction from 32 to 64 pixels above the drop, preserving its width, depth and bottom row. This places more contaminated samples near the start of the fitted path. Independently, we introduce a smooth depth error shared by pixels on the same image row $v$,
+\begin{equation}
+ D'(u,v)=D(u,v)\exp\left[0.10\sin(2\pi v/140+\phi)\right].
+\end{equation}
+One phase $\phi$ per scene is drawn uniformly on $[0,2\pi)$ with seed 702. Both strips experience the same row-dependent perturbation. The fourth condition combines the taller obstruction with that error. We retain the exact contact labels, use the original thresholds and fix $\lambda=0.5$. None of these changes alters the physical separation of the contacts. The average balanced lower bound for these scenes is 0.754 m.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Matched robustness experiment with 100 correct simulated choices in 400 scenes per row. Eligible counts denote distinct candidates. The final column gives the 95\% bootstrap interval for random minus ranked error after re-ranking each resampled set. Distances are in metres.}
+\label{tab:shift}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Condition & Eligible & Midpoint & Random & Ranked & Gain interval \\
+\midrule
+Repeat & 325 & 0.755 & 0.573 & 0.513 & $[0.055,0.066]$ \\
+Taller obstruction & 236 & 0.912 & 0.730 & 0.679 & $[0.045,0.058]$ \\
+Smooth bias & 289 & 1.143 & 1.106 & 1.095 & $[0.003,0.020]$ \\
+Both perturbations & 213 & 1.241 & 1.201 & 1.196 & $[-0.001,0.014]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The repeated setting gives a 0.061 m advantage for ranking, close to the first run. Doubling obstruction height reduces the number of eligible scenes by 89 but retains an advantage of 0.052 m. Smooth bias has a different effect. Even though 289 scenes yield distinct candidates, the advantage shrinks to 0.012 m. With both perturbations it is 0.006 m and the interval includes zero. Even supplying a correct choice for all 213 distinct pairs leaves 1.156 m mean error in the combined condition.
+
+These results illustrate why candidate separation should not be interpreted as a calibrated uncertainty score. Correlated depth errors can make two strips agree on an incorrect continuation. A user choosing the intended surface cannot correct the metric error of that continuation. The sinusoidal perturbation tests sensitivity to shared bias. Its parameters were chosen for diagnosis and were not estimated from either checkpoint.
+
+\subsection{Transfer of the candidate rule to photographs}
+
+The synthetic policy benefits from a binary choice built into the generator. The real photographs answer a different question. If we could choose whichever predicted scale minimised the width error on each edit, how much room would there be for improvement? For a given test case define
+\begin{equation}
+ e_{\mathrm{oracle}}=100\min_{j\in\{A,B\}}\left|\hat s_jw_i/w_i^\ast-1\right|.
+\end{equation}
+This post hoc oracle uses the target width and is an optimistic bound for a selector restricted to those two candidates. It is not a bound on an estimator allowed to revise either depth. In particular the midpoint is outside the discrete choice set.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Half-path transfer on all 162 photographs. Accepted counts refer to surviving paired fits. Errors are mean absolute percentage width errors. The final column uses test labels.}
+\label{tab:transfer}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Depth & Mask & Accepted & Observed & Continued & Midpoint & Oracle \\
+\midrule
+Outdoor & Supplied & 82 & 32.04 & 33.69 & 32.25 & 30.15 \\
+Indoor & Supplied & 102 & 34.18 & 33.00 & 32.08 & 29.54 \\
+Outdoor & Point & 64 & 64.02 & 68.13 & 65.04 & 61.85 \\
+Indoor & Point & 79 & 102.03 & 93.80 & 94.31 & 87.86 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Even perfect choice between the two outdoor candidates gives 30.15\% with supplied masks, about 0.30 percentage points below the fitted outdoor model before rounding. For point masks, the oracle gives 61.85\%, slightly above that model's 61.22\%. Thus a surface selector alone has little room to outperform the calibration with these candidates. The indoor oracle has a greater margin over its own calibrated model with supplied masks, but a much larger residual error with point masks.
+
+The photographic oracle has a different meaning from a correct physical answer in the simulation. A physically correct plane can give a worse apparent width when the selected object rotates, changes pose or is partly hidden. A wrong plane can compensate for a mask that is too small. The reported oracle cannot be interpreted as a human response study.
+
+\subsection{Source selection and restoration}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Source prompt comparison with the same outdoor calibration and 162 endpoints. Source and destination IoU refer to different masks. Residual counts indicate more than 10\% of source object pixels outside the removal hole and visible warp.}
+\label{tab:selection}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Prompt & Source IoU & $E_w$ (\%) & Hits & Destination IoU & Residual count \\
+\midrule
+Interior point & 0.597 & 61.22 & 35 & 0.406 & 68 \\
+Tight box & 0.787 & 29.05 & 58 & 0.503 & 29 \\
+10\% padding & 0.731 & 35.00 & 47 & 0.464 & 34 \\
+25\% padding & 0.553 & 48.68 & 31 & 0.374 & 57 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A 10\% padded box reduces mean width error relative to a point by 26.22 percentage points ($-49.40$ to $-6.41$). A tight box conveys the reference object's extent to the segmenter. Its width error of 29.05\% is slightly below the supplied mask result. This can occur because the source mask changes the base and width simultaneously. A segmentation error can compensate for a scale error. The result does not imply that an estimated mask is more accurate than the reference.
+
+For the colour audit, the predicted removal region is the dilated selection. We count original object pixels outside that hole and outside the nonzero warped opacity. Those pixels cannot be edited by Eq.~\ref{eq:render}. In 68 point edits more than 10\% of the original object is left untouched by these two operations. This is a geometric diagnostic. It does not count colour artefacts generated inside the hole.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Photometric audit on 162 outdoor-depth edits per row. Background and vacated PSNR are in dB. Changed pixels are measured against the source in the common background region.}
+\label{tab:rgb}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Mask & Scale & Background & Vacated & Changed (\%) \\
+\midrule
+Supplied & Fixed & 25.70 & 13.65 & 3.86 \\
+Supplied & Calibrated & 26.04 & 13.68 & 3.76 \\
+Point & Fixed & 21.91 & 11.63 & 8.44 \\
+Point & Calibrated & 21.77 & 11.59 & 8.70 \\
+10\% padded box & Calibrated & 22.62 & 12.32 & 6.62 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The background region contains 16,074,840 pixel locations across the evaluation images. The vacated region contains 981,531. With supplied masks, calibration produces a modest background gain of 0.34 dB. With point masks the direction reverses. These scores come from the recorded full-colour benchmark of fixed and calibrated placement. We verified the stored audit of 2,527 completed renders across eight rules and two selections. The other 65 attempts abstained in rules that require valid support. The two-candidate benchmark uses geometric scores and a separate timing sample. We did not pool its results with this colour audit.
+
+\subsection{Robustness to endpoints, annotations and folds}
+
+The target mask determines both the experimental contact and the width used as reference. We repeat the outdoor evaluation using only visible target masks for fitting and testing. For supplied source masks, fixed-size error changes from 41.13\% to 45.12\% and calibrated error from 30.46\% to 32.90\%. Mean calibrated IoU changes from 0.507 to 0.511. Changing the extent convention changes the labels, the contacts and the training features together. We cannot attribute the difference solely to occlusion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensitivity to a five-pixel displacement of the prescribed contact. The target width is held constant, and shifted points are clipped to the working frame. Entries are mean width errors (\%) over 162 supplied masks.}
+\label{tab:offset}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Method & Original & Left & Right & Up & Down \\
+\midrule
+Endpoint patches & 31.79 & 30.32 & 30.88 & 29.48 & 33.76 \\
+Outdoor calibration & 30.46 & 29.71 & 30.00 & 28.95 & 32.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A downward shift produces the largest mean error for both rules. An upward shift reduces it. This asymmetry is consistent with the inclusion of support pixels below the nominal base, although the data do not identify a unique cause. Keeping the original target width during the perturbation tests sensitivity to pointing error. It would be inappropriate to interpret a shifted target as a new physically labelled destination.
+
+For the 62 pairs with both directions, a reciprocal diagnostic is $|\log(\hat s_{12}\hat s_{21})|$. The mean is 0.1110 for endpoint patches and 0.0652 for calibration. Fixed size has zero reciprocal error by construction. This metric checks internal consistency and cannot establish that an object was scaled correctly.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Sensitivity to pair assignment and weighting. Interleaved folds use pair number modulo five after subtracting one. Block folds hold out contiguous groups of 20 pair numbers. Entries are width errors (\%) with supplied masks.}
+\label{tab:split}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Interleaved} & \multicolumn{2}{c}{Contiguous blocks} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Predictor & Per move & Per pair & Per move & Per pair \\
+\midrule
+Outdoor with drag & 30.46 & 31.17 & 31.47 & 32.51 \\
+Indoor with drag & 32.00 & 32.18 & 32.08 & 32.48 \\
+Both depths with drag & 31.63 & 32.34 & 32.77 & 34.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Interleaving may place photographs of similar scenes in different folds. As a sensitivity test we refit the three predictors on contiguous blocks and also average directions within each pair before averaging pairs. Under equal pair weighting with blocked folds the indoor and outdoor results differ by only 0.03 percentage points and their order reverses. Pair identifiers do not guarantee distinct rooms or objects. A scene-disjoint evaluation requires new metadata.
+\FloatBarrier
+
+\subsection{Computational cost}
+
+We timed a sequential CPU implementation using the first ten directed tasks in manifest order after one untimed warm-up. Each run decodes a positive point with MobileSAM, predicts outdoor depth, fills the source with Big-LaMa, estimates both half-path candidates and composites the midpoint. We verify that the decoded mask agrees with the recorded point mask and that the rendered scale agrees with Eq.~\ref{eq:harmonic}. Image loading, model loading, point construction, writing files and interaction time are excluded.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Wall-clock time in milliseconds on the cloud CPU. Each column describes ten sequential warm edits at a 384-pixel long edge. SD is the sample standard deviation.}
+\label{tab:runtime}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Operation & Mean & Median & SD \\
+\midrule
+Point segmentation & 1128.97 & 1148.40 & 164.62 \\
+Outdoor depth & 461.70 & 487.18 & 78.05 \\
+Source completion & 1027.65 & 1079.54 & 201.36 \\
+Candidate estimation & 5.04 & 2.16 & 5.45 \\
+Warp and visibility & 7.74 & 7.78 & 0.77 \\
+\midrule
+Complete edit & 2631.11 & 2768.78 & 429.93 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The candidate step accounts for approximately 0.19\% of the sum of stage means. A second drag of the same object could reuse the selection, depth and restored plate. The measured candidate and rendering costs approximate computation after that reuse, excluding display and communication latency. The sample is too small for a sustained frame-rate claim. No Apple Silicon, mobile accelerator, energy or thermal measurements enter these results.
+
+\subsection{Qualitative results}
+
+Figure~\ref{fig:gallery} presents the first four tasks without ranking by error. In the chair example, the point-selected edit transfers only part of the chair. The apparent size of the transferred patch is secondary to the missing structure. The two views of the laptop also show why an unchanged two-dimensional cutout can differ from the reference after motion. Changing the visible face or its orientation requires a different rendering model.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/gallery.jpg}
+\caption{Real-photograph edits for the first four ReS tasks [20,21]. Columns show the input, the recorded destination, the fixed-size edit with supplied mask, the calibrated edit with supplied mask and the calibrated point edit. The destination photograph supplies the evaluation contact and reference.}
+\label{fig:gallery}
+\end{figure}
+
+To study the effect of selection, we sort all 162 moves by the difference in width error between a 10\% padded box and the point prompt. Figure~\ref{fig:prompts} shows cases nearest the 10th, 50th and 90th percentiles. These cases illustrate the distribution of changes without selecting only improvements.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/prompt_examples.jpg}
+\caption{Effect of a box correction on ReS [20,21]. The first two columns show the selected region. The next two show completed edits at the same destination. The last column is the reference photograph. The percentages give apparent width error before clipping.}
+\label{fig:prompts}
+\end{figure}
+
+For pair 19, direction 1, the point mask measures six pixels across against a source width of 84. The model predicts a plausible enlargement of 1.37, yet the transfer remains about eight pixels wide against a target of 126. Box correction selects 82 pixels and reduces width error from 93.5\% to 20.2\%. A translation repair alone would have had to magnify the wrong fragment by a factor of 21 to match the target width.
+
+For pair 91, direction 1, both selections predict approximately 2.30 times enlargement. Their width errors are 6.1\% and 5.4\%, but their visible IoUs are only about 0.28. An apparently accurate width need not place the visible mass correctly. In pair 81, direction 2, box correction improves source IoU from 0.792 to 0.927. Both predictions enlarge the bottle by roughly 1.32 even though the reference shrinks from 77 to 53 pixels. Increasing the selected width from 60 to 69 pixels exposes the incorrect direction and raises error from 49.5\% to 71.5\%. These cases demonstrate distinct sources of failure.
+
+\FloatBarrier
+\subsection{Comparison with published evaluations}
+
+The supplied studies evaluate different parts of the relocation problem. PixelMan [4, Table 4] reports object and background PSNR of 35.90 and 27.18 dB on ReS at 16 steps. In Table~\ref{tab:rgb} our second region is the vacated area and our background comparison uses a specific union of visible masks. Even a common dataset name does not align these definitions. A numerical difference between the reported PSNR values would therefore confound editing performance with region selection and resolution.
+
+PhyEdit [5, Table 1] reports normalised mask IoU scores of 20.10 for GeoDiffuser, 11.49 for PixelMan and 27.20 for PhyEdit on ManipEval. Its benchmark includes depth and three-dimensional metrics. Our silhouettes come directly from a warped layer on ReS. They avoid errors in re-segmenting a generated output, but do not capture appearance changes created by a generative editor. Neither dividing the published scores by 100 nor rescaling our IoU to a percentage would make these values comparable.
+
+A matched comparison should supply identical source masks and contacts, record whether a renderer additionally receives target depth or scale, and apply a common output segmentation protocol. One experiment would give every renderer the same measured transform to test adherence. A second would vary only the inferred transform while holding the renderer fixed. The present experiments implement the second principle using one planar compositor. No published generative editor was rerun.
+
+\subsection{Discussion and limitations}
+
+The most consequential distinction is between estimating the alternatives and choosing among them. The analytic floor model produces two useful alternatives in 330 of 400 ambiguous cases. Their separation is predictive of the cost of asking the wrong question or leaving the ambiguity unresolved. On photographs, even hindsight selection between the same types of candidates leaves substantial error. A more accurate decision rule cannot repair two poor depth estimates or recover an object missed by segmentation.
+
+The synthetic study deliberately creates ambiguity. Both intentions share exactly the same observations and have equal probability. A real user may overwhelmingly prefer the nearer surface in a particular context. An editor might exploit semantics, motion history or the way a gesture terminates to learn that preference. Such additional observations would change the conditioning information in Eq.~\ref{eq:bound}. The 0.757 m bound is specific to the simulated distribution and carries no implication about the minimum achievable error on general photographs.
+
+The base simulations use independent multiplicative noise, an abrupt rectangular obstruction and an otherwise affine inverse-depth surface. Monocular prediction errors are often spatially correlated across the two strips. A shared error can pass every consistency test. Motion over a curved floor, a change in camera pose, a rotated subject and a floating object also violate assumptions of the model. The absence of camera calibration and reference contacts on ReS prevents validating the metric vector there.
+
+The statistical analysis also has limits. Folds separate photo pairs, but they may share environments. The study uses several related diagnostic comparisons and a restricted family of generator settings. Some modelling choices followed inspection of earlier results. The photographic intervals are conditional on fitted predictions. We therefore interpret the observed strengths of individual rules as evidence for further testing on independent scenes.
+
+A decisive physical experiment would register a floor and a raised support to a fixed calibrated camera. Two marked points would be aligned on one viewing ray, with a removable obstruction to permit independent surveying of the rear point. A rigid ball, box and asymmetric object would be photographed at measured source and destination contacts. The evaluation would record the user's drop before accessing reference masks and would include lateral motion, recession and approach. A held-out room and object split would separate threshold selection from testing. The principal outcomes would be three-dimensional displacement error, the proportion of edits requiring a question and the error rate of the answers. This design would test whether estimated disagreement remains informative when the choices are made by people.
+
+\section{Conclusion}
+
+A single destination pixel constrains the viewing direction of a moved object. The missing depth determines both its translation and its apparent width. We derived a pair of candidate contacts from a local depth measurement and a plane fitted along part of the movement. The separation of these candidates gives a criterion for allocating additional surface choices.
+
+On 400 analytic scenes with two equally likely intentions, allocating 100 correct choices by estimated separation reduced mean translation error from 0.758 to 0.515 m. Random allocation among eligible scenes gave 0.576 m. The advantage decreased with incorrect responses. Under combined obstruction and smooth depth bias, the estimated gain over random allocation was only 0.006 m and the interval included zero. On 162 photographic moves, calibrated outdoor depth reduced mean width error relative to fixed size, but the simple cursor control remained competitive. Neither a second depth checkpoint nor automatic support continuation provided a consistent further reduction.
+
+The photographic oracle identifies the main practical limitation. Choosing perfectly between the available outdoor candidates still left 30.15\% width error with supplied masks and 61.85\% with point masks. A useful next step is to improve the candidate geometry and recognise when both alternatives are unreliable before asking a user to choose between them.
+
+\section*{Data and code availability}
+
+The paired images and annotations are available through ReS [20] and the PixelMan release [21] under their respective terms. The accompanying supplement includes code for the partial-path estimator, per-move scores, simulation outputs, timing records and figure generation. The reference implementation of the editor and the original evaluation scripts are identified by revision \texttt{80299c7} of the Auto-Image-Edit repository [22]. The supplementary scripts extend that revision. No new human responses were collected. Direction and surface-choice responses in the experiments are simulated.
+
+\begin{thebibliography}{99}
+\bibitem{metrology} A. Criminisi, I. Reid and A. Zisserman. Single view metrology. \emph{International Journal of Computer Vision}, 40, 123--148, 2000.
+\bibitem{geo} R. Sajnani, J. Vanbaar, J. Min, K. Katyal and S. Sridhar. GeoDiffuser. Geometry-based image editing with diffusion models. \emph{WACV}, 2025. \href{https://arxiv.org/abs/2404.14403v2}{arXiv 2404.14403v2}.
+\bibitem{handles} K. Pandey et al. Diffusion Handles. Enabling 3D edits for diffusion models by lifting activations to 3D. \emph{CVPR}, 2024. \href{https://arxiv.org/abs/2312.02190}{arXiv 2312.02190}.
+\bibitem{pixel} L. Jiang, N. Hassanpour, M. Salameh, M. Samadi, J. He, F. Sun and D. Niu. PixelMan. Consistent object editing with diffusion models via pixel manipulation and generation. \emph{AAAI}, 2025. \href{https://arxiv.org/abs/2412.14283v2}{arXiv 2412.14283v2}.
+\bibitem{phy} R. Xu, D. Zhou, X. Shen, F. Ma and Y. Yang. PhyEdit. Towards real-world object manipulation via physically-grounded image editing. \href{https://arxiv.org/abs/2604.07230v3}{arXiv 2604.07230v3}, 2026.
+\bibitem{rope} \.{I}. \"Ozta\c{s}, D. Ceylan, A. B. Aksoy and A. D\"undar. RoPEMover. Depth-aware object relocation via positional embeddings. \href{https://arxiv.org/abs/2606.27332}{arXiv 2606.27332}, 2026. \href{https://github.com/ipekoztas/RoPEMover/tree/7bf27db12f6b718990dadcba48f57676c9fb03a8}{Author implementation, revision 7bf27db}.
+\bibitem{background} \emph{Alpha Guided Depth Aware Framework for Background Compression with Modified CoAtNet and Improved Walrus Optimization Algorithm}. Unpublished manuscript, Sections 3.4--3.6 and Table 7.
+\bibitem{mpi} T. Zhou, R. Tucker, J. Flynn, G. Fyffe and N. Snavely. Stereo magnification. Learning view synthesis using multiplane images. \emph{ACM Transactions on Graphics}, 37(4), article 65, 2018.
+\bibitem{da} L. Yang, B. Kang, Z. Huang, Z. Zhao, X. Xu, J. Feng and H. Zhao. Depth Anything V2. \emph{NeurIPS}, 2024. \href{https://arxiv.org/abs/2406.09414}{arXiv 2406.09414}.
+\bibitem{sam} A. Kirillov et al. Segment Anything. \emph{ICCV}, 2023. \href{https://arxiv.org/abs/2304.02643}{arXiv 2304.02643}.
+\bibitem{mobile} C. Zhang et al. Faster Segment Anything. Towards lightweight SAM for mobile applications. \href{https://arxiv.org/abs/2306.14289}{arXiv 2306.14289}, 2023.
+\bibitem{lama} R. Suvorov et al. Resolution-robust large mask inpainting with Fourier convolutions. \emph{WACV}, 2022. \href{https://arxiv.org/abs/2109.07161}{arXiv 2109.07161}.
+\bibitem{drop} D. Winter et al. ObjectDrop. Bootstrapping counterfactuals for photorealistic object removal and insertion. \emph{ECCV}, 2024. \href{https://arxiv.org/abs/2403.18818}{arXiv 2403.18818}.
+\bibitem{drag} X. Pan, A. Tewari, T. Leimk\"uhler, L. Liu, A. Meka and C. Theobalt. Drag your GAN. Interactive point-based manipulation on the generative image manifold. \emph{ACM SIGGRAPH Conference Proceedings}, 2023. \href{https://arxiv.org/abs/2305.10973}{arXiv 2305.10973}.
+\bibitem{flow} G. Koo, S. Yoon, Y. Lee, J. W. Hong and C. D. Yoo. FlowDrag. 3D-aware drag-based image editing with mesh-guided deformation vector flow fields. \href{https://arxiv.org/abs/2507.08285}{arXiv 2507.08285}, 2025.
+\bibitem{codephy} R. Xu et al. \href{https://github.com/nenhang/PhyEdit/blob/416190a04874637cbc32f2d6f30f9db039764f9f/phyedit/utils/geometry_utils.py\#L155-L195}{PhyEdit geometric transformation routine}. Software, revision 416190a, lines 155--195, 2026.
+\bibitem{survey} L. Niu et al. Making images real again. A comprehensive survey on deep image composition. \href{https://arxiv.org/abs/2106.14490}{arXiv 2106.14490}, 2021.
+\bibitem{boot} H. Zhou, X. Zuo, R. Ma and L. Cheng. BOOTPLACE. Bootstrapped object placement with detection transformers. \emph{CVPR}, 19294--19303, 2025. \href{https://github.com/RyanHangZhou/BOOTPLACE}{Author implementation}.
+\bibitem{dog} Torchvision contributors. \href{https://github.com/pytorch/vision/blob/4174d08e42fb04453a373a1208bb086913347adf/gallery/assets/dog1.jpg}{Gallery photograph, dog1.jpg}. Torchvision, revision 4174d08.
+\bibitem{res} Y. Wang, C. Cao, Q. Dong, Y. Li and Y. Fu. Repositioning the subject within image. \href{https://arxiv.org/abs/2401.16861}{arXiv 2401.16861}, 2024. \href{https://github.com/Yikai-Wang/SEELE-ReS}{ReS dataset documentation}.
+\bibitem{release} L. Jiang et al. \href{https://github.com/LiyaoJiang1998/PixelMan/tree/a901a2e64c0de2b4b23e92323d19e6bca278e730/datasets/ReS}{ReS task manifest and annotations}. PixelMan release, revision a901a2e.
+\bibitem{repo} Auto-Image-Edit contributors. \href{https://github.com/vivekkumar1201/Auto-Image-Edit/tree/80299c72a7e843c47c8ed63d369c388501e8deb8}{Relocation Studio and translation benchmark}. Software, revision 80299c7.
+\end{thebibliography}
+\end{document}

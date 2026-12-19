@@ -1,0 +1,17 @@
+digraph G {
+graph [rankdir=TB,bgcolor="white",pad=0.12,nodesep=.25,ranksep=.26];
+node [shape=box,style="rounded,filled",fontname="DejaVu Sans",fontsize=10,color="#526d79",fillcolor="#e8f1f5",margin=".15,.09"];
+edge [color="#506373",arrowsize=.7,fontname="DejaVu Sans",fontsize=9];
+input [label="Single RGB photo · object gesture · drop point"];
+mask [label="MobileSAM\nmask + original object colors"];depth [label="Depth Anything V2\nmetric axial-depth prediction"];
+input->{mask depth}; {rank=same;mask;depth}
+support [label="Support check\ncontact patch + neighboring inverse-depth planes",fillcolor="#f9ecd2"];
+plate [label="Big-LaMa\nfill expanded source mask",fillcolor="#e6f2e9"];
+mask->plate;{mask depth}->support;
+decision [label="Depth consistent?"]; support->decision;
+tap [label="Reference tap\nfit plane at tap; evaluate at original drop",fillcolor="#f9ecd2"];
+warp [label="Anchored object warp\nscale = source depth / destination depth"];
+decision->warp [label=" yes"];decision->tap[label=" ambiguous"];tap->warp;
+output [label="Depth visibility + alpha composition\noptional contact shadow → edited photo",fillcolor="#e6f2e9"];
+{warp plate}->output;
+}
