@@ -77,18 +77,74 @@ def test_phase5_holm_and_nested_selection_is_inner_only():
     assert p5.select(train)[0] == p5.select([r for r in scrambled if r["fold"] != 0])[0]
 
 
+def _p5():
+    import sys
+    sys.path.insert(0, str(ROOT / "experiments/v2"))
+    import phase5, fit_artifact
+    return phase5, fit_artifact
+
+
 def test_artifact_matches_refit_on_records():
+    # Deployed artefact = Amendment 2 refit (a2 hypotheses, identity d0); the registered artefact is kept and refits too.
     import json
     from ondevice.pipeline import ARTIFACT
     from translation_v2.estimator import Estimator
-    spec = importlib.util.spec_from_file_location("p5", ROOT / "experiments/v2/phase5.py")
-    p5 = importlib.util.module_from_spec(spec); spec.loader.exec_module(p5)
-    recs = p5.load(ROOT / "experiments/v2/results/hypotheses_res_h3.json")
-    a = json.loads(ARTIFACT.read_text())
-    saved = Estimator.from_dict(a["estimator"])
-    fresh = Estimator(p5.CANDIDATES[a["config_name"]]).fit([(r["hyps"], r["ctx"], r["y"]) for r in recs])
-    for r in recs[:40]:
-        assert abs(saved.predict(r["hyps"], r["ctx"]).log_scale - fresh.predict(r["hyps"], r["ctx"]).log_scale) < 1e-9
+    p5, fa = _p5()
+    for path, hyp, cands in ((ARTIFACT, "hypotheses_res_h3_a2.json", fa.amended(p5.CANDIDATES)),
+                             (ROOT / "experiments/v2/results/v2_estimator_registered.json", "hypotheses_res_h3.json",
+                              p5.CANDIDATES)):
+        recs = p5.load(ROOT / "experiments/v2/results" / hyp)
+        a = json.loads(path.read_text())
+        assert a.get("amendment2", False) == (path == ARTIFACT)
+        saved = Estimator.from_dict(a["estimator"])
+        fresh = Estimator(cands[a["config_name"]]).fit([(r["hyps"], r["ctx"], r["y"]) for r in recs])
+        for r in recs[:40]:
+            assert abs(saved.predict(r["hyps"], r["ctx"]).log_scale - fresh.predict(r["hyps"], r["ctx"]).log_scale) < 1e-9
+
+
+def test_h23_carries_gate_features():
+    # Amendment 2, A2.1: in the re-extracted file every H23 has its H3's gate features and some pass the c3 gate;
+    # all other hypotheses equal the registered file.
+    import json
+    from translation_v2.estimator import gated
+    p5, _ = _p5()
+    a2 = p5.load(ROOT / "experiments/v2/results/hypotheses_res_h3_a2.json")
+    reg = json.loads((ROOT / "experiments/v2/results/hypotheses_res_h3.json").read_text())
+    gate = p5.CANDIDATES["c3_all_nogain_gate"]
+    passing = 0
+    for r, o in zip(a2, reg):
+        h3 = [h for h in r["hyps"] if h.name == "H3"]
+        for h, g in zip(r["hyps"], o["hypotheses"]):
+            if h.name == "H23":
+                assert {k: h.features[k] for k in ("horizon_dev", "src_support_q")} == \
+                       {k: h3[0].features[k] for k in ("horizon_dev", "src_support_q")}
+                passing += gated(h, gate)
+            else:
+                assert h.x == g["x"] and h.features == g["features"]
+    assert passing > 0
+
+
+def test_identity_drop_keeps_scale():
+    # Amendment 2, A2.2: dropping on the object's own contact returns scale 1 exactly; at drag length d < d0 the
+    # learned offsets and prior mean shrink by d/d0. Uses the deployed artefact and a synthetic ground-plane depth.
+    import json
+    import numpy as np
+    from ondevice.pipeline import ARTIFACT
+    from scale_model import anchor
+    from translation_v2.estimator import Estimator, continuity
+    from translation_v2.hypotheses import generate
+    est = Estimator.from_dict(json.loads(ARTIFACT.read_text())["estimator"])
+    assert est.config.identity_d0 == 0.05
+    H, W = 240, 320
+    rows = np.arange(H, dtype=float)[:, None] * np.ones((1, W))
+    depth = 300.0 / np.maximum(rows - 60.0, 1.0)          # inverse depth affine in the row: a ground plane
+    mask = np.zeros((H, W), np.uint8); mask[120:170, 140:170] = 1
+    c = anchor(mask)
+    hyps, ctx = generate(depth, mask, c, rng=np.random.default_rng(0))
+    assert est.predict(hyps, ctx).log_scale == 0.0
+    hyps, ctx = generate(depth, mask, (c[0] + 1, c[1]), rng=np.random.default_rng(0))
+    assert continuity(ctx, est.config) < 0.07
+    assert abs(est.predict(hyps, ctx).log_scale) < 0.02
 
 
 def test_paper_tables_reproduce(tmp_path):

@@ -33,6 +33,10 @@ python experiments/v2/fit_artifact.py
 ```
 
 ```bash
+python experiments/v2/amendment2.py
+```
+
+```bash
 python experiments/v2/paper_tables.py
 ```
 

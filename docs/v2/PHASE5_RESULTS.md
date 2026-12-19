@@ -178,8 +178,8 @@ Widths are in log units. AURC U1 − U0 = −0.021 [−0.077, +0.037].
 3. U1's NLL is worse than U0's even though its coverage is better. Five moves account for 94 % of its summed NLL:
    the log-linear variance model extrapolates to sd = 0.011 for some moves that have large errors (|z| up to 42).
    Heavy-tailed residuals break the Gaussian likelihood. The conformal interval (U2) does not depend on it.
-4. Interpretation: ReS errors are dominated by the depth compression that all cues share (FORMULATION §3), which
-   none of the per-move features can see. Better ranking needs an independent signal: a second depth model, an
+4. Interpretation: about half of the ReS error is the depth compression that all cues share (FORMULATION §3), which
+   none of the per-move features can see (Amendment 2 withdrew the earlier word "dominated"; see §11). Better ranking needs an independent signal: a second depth model, an
    MPI or a learned failure detector. More tuning of the variance model on ReS would only overfit.
 
 **Recommendation:** use U2 (conformal) intervals for reporting and in the frontend. Do not claim selective
@@ -193,3 +193,54 @@ The Phase 5 seed was the most favourable of the five, so **E12's point estimate 
 0.005–0.013**. Details are in `docs/v2/PHASE6_ONDEVICE.md` §5.
 
 **Correction (19 December 2026).** The E12 − E3 difference in `contrasts.csv` is −0.02246, which rounds to −0.022. This table and manuscript V2.0 printed −0.023. The interval and p-value were correct.
+
+## 11. Amendment 2: corrections after an external review (post hoc, exploratory)
+
+Specification: `docs/v2/PREREGISTRATION.md`, Amendment 2, committed before any amended result was computed.
+Script: `experiments/v2/amendment2.py`. Outputs: `experiments/v2/results/amendment2/`. The registered results above
+remain the record; a rerun without corrections reproduces `results/phase5/predictions.csv` exactly.
+
+Three defects were reproduced and corrected:
+* **A2.1, H23 gate.** H23 lacked the gate features, so the gate rejected all 142 H23 hypotheses: c3 and c5 never
+  used H23. After the fix, 54 pass the gate and 22 are used on held-out moves.
+* **A2.2, identity.** A drop on the object's own contact changed its scale by more than 1 % in 139 of 162 moves
+  (0.861–1.045). The prior mean and offsets are now scaled by min(1, d/0.05).
+* **A2.3, calibration.** The variance model and the conformal scores were fitted on the same residuals. They now use
+  disjoint halves of the image pairs.
+
+| Variant | E12 mean abs log error | E12 − E2 [95 % CI] | E12 − registered E12 [95 % CI] | H23 used |
+|---|---|---|---|---|
+| registered | 0.2426 | −0.019 [−0.044, +0.005] | — | 0 |
+| A2.1 | 0.2435 | −0.018 [−0.043, +0.006] | +0.0009 [−0.0003, +0.0021] | 22 |
+| A2.2 | 0.2427 | −0.019 [−0.044, +0.005] | +0.0001 [+0.0000, +0.0002] | 0 |
+| both | 0.2436 | −0.018 [−0.043, +0.006] | +0.0009 [−0.0002, +0.0022] | 22 |
+
+The chosen configurations are the same in every variant (c1, c3, c1, c3, c1). The primary conclusion is unchanged.
+Adding H23 makes E12 slightly worse.
+
+**Identity and continuity** (deployed estimator; `identity.json`):
+
+| Test | Registered estimator | Amended estimator |
+|---|---|---|
+| q = c, scale changed > 1 % | 139 / 162 | **0 / 162** (exactly 1) |
+| one-pixel drag, changed > 1 % | 539 / 648 | 137 / 648 (max 45 %) |
+| one-pixel drag, without other-surface H2 (diagnostic) | 539 / 648 | 47 / 648 (max 9.2 %) |
+
+**Open defect.** Continuity is not achieved. H2 hypotheses for a surface other than the source's jump at depth edges
+beside the contact. This is reported, not tuned away; a fix needs a further amendment.
+
+**Calibration under A2.3:**
+
+| Variant | Procedure | 80 % coverage | 95 % coverage | 80 % width | 95 % width | Scores per fold |
+|---|---|---|---|---|---|---|
+| registered | Amendment 1 (reused residuals) | 0.772 | 0.883 | 0.862 | 1.507 | 126–131 |
+| registered | A2.3 split | 0.765 | 0.951 | 0.887 | 2.252 | 63–68 |
+| both | A2.3 split | 0.765 | 0.957 | 0.875 | 2.306 | 63–68 |
+
+Widths are in log units: a 95 % interval now spans about ×9.5.
+
+**Error decomposition** (raw H1, `decomposition.json`): β = 0.420. Compression accounts for 47.6 % of the mean squared
+error, residual variation for 49.7 % and mean bias for 2.7 %.
+
+**Deployed estimator.** It was refitted with Amendment 2 (`fit_artifact.py --amendment2`). It now chooses c1
+(0.2416 vs 0.2422 for c3). The registered artefact is kept as `experiments/v2/results/v2_estimator_registered.json`.

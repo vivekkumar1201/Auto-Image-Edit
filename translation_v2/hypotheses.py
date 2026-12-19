@@ -149,17 +149,20 @@ def generate(depth, mask, q, rng=None, horizon=None, near=1.5):
             def _row(lam):
                 return -(lam[0] * w / 2 + lam[2]) / lam[1] if abs(lam[1]) > 1e-12 else np.inf
             dev = abs(_row(src.lam) - _row(lam_h)) / h if src is not None else np.inf
+            gate = dict(horizon_dev=float(min(dev, 1e3)),
+                        src_support_q=float(near_count(src, q)) if src is not None else 0.0)
             out.append(Hypothesis("H3", r[0], r[1] + 1e-6, "ground",
                                   dict(log_raw_var=float(np.log(r[1] + 1e-12)),
                                        margin_q=margin(lam_h, q) / max(h, w), margin_c=margin(lam_h, c) / max(h, w),
-                                       horizon_dev=float(min(dev, 1e3)),
-                                       src_support_q=float(near_count(src, q)) if src is not None else 0.0)))
+                                       **gate)))
             if src is not None:
                 a, b = normalise(src.lam, src.cov, c), normalise(lam_h, cov_h, c)
                 if a and b:
                     lb, cov = fuse_lines([a, b])
                     r2 = line_scale(lb, cov, c, q)
                     if r2 is not None:
+                        # Same source plane and horizon as H3, hence the same gate features (Amendment 2, A2.1:
+                        # without them the gate rejected every H23).
                         out.append(Hypothesis("H23", r2[0], r2[1] + 1e-6, "ground",
-                                              dict(log_raw_var=float(np.log(r2[1] + 1e-12)))))
+                                              dict(log_raw_var=float(np.log(r2[1] + 1e-12)), **gate)))
     return out, ctx

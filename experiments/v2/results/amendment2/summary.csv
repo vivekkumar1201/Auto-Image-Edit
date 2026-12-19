@@ -1,0 +1,5 @@
+variant,hypotheses,identity_d0,E12_mean_abs,E2_mean_abs,E10_mean_abs,chosen,max_abs_E12_change_vs_registered,moves_E12_changed,h23_generated,h23_pass_gate,h23_in_selected_observations,folds_with_h23_model
+registered,hypotheses_res_h3.json,,0.24264665552261044,0.2615140484367945,0.2930770964363089,c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain,0.0,0,142,0,0,0
+A2.1,hypotheses_res_h3_a2.json,,0.24351340918947437,0.2615140484367945,0.2904452859935946,c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain,0.04720610315842089,22,142,54,22,2
+A2.2,hypotheses_res_h3.json,0.05,0.242722736779852,0.2615140484367945,0.2931705921342722,c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain,0.04113619872642073,2,142,0,0,0
+both,hypotheses_res_h3_a2.json,0.05,0.24358949044671588,0.2615140484367945,0.29053878169155795,c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain;c3_all_nogain_gate;c1_H1H2_nogain,0.04720610315842089,24,142,54,22,2

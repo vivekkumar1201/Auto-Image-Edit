@@ -1,0 +1,62 @@
+[
+ {
+  "artifact": "studio_assets/v2_estimator.json",
+  "config": "c1_H1H2_nogain",
+  "identity_d0": 0.05,
+  "identity": {
+   "n": 162,
+   "changed_over_1pct": 0,
+   "max_abs_dev": 0.0,
+   "min": 1.0,
+   "max": 1.0
+  },
+  "one_pixel": {
+   "n": 648,
+   "changed_over_1pct": 137,
+   "max_abs_dev": 0.45307476470385855,
+   "median_abs_dev": 0.003667552610503222,
+   "over_5pct": 79,
+   "min": 0.5469252352961415,
+   "max": 1.2620389153287803,
+   "drags_with_other_surface_H2_abs_x_over_0_1": 85
+  },
+  "one_pixel_without_other_surface_H2": {
+   "n": 648,
+   "changed_over_1pct": 47,
+   "over_5pct": 4,
+   "max_abs_dev": 0.09247232088455681,
+   "median_abs_dev": 0.0029665817260401406,
+   "note": "diagnostic only; the deployed estimator uses all hypotheses"
+  }
+ },
+ {
+  "artifact": "experiments/v2/results/v2_estimator_registered.json",
+  "config": "c3_all_nogain_gate",
+  "identity_d0": null,
+  "identity": {
+   "n": 162,
+   "changed_over_1pct": 139,
+   "max_abs_dev": 0.13850871053510339,
+   "min": 0.8614912894648966,
+   "max": 1.0450362181103445
+  },
+  "one_pixel": {
+   "n": 648,
+   "changed_over_1pct": 539,
+   "max_abs_dev": 0.46590234985377654,
+   "median_abs_dev": 0.03412936542433842,
+   "over_5pct": 192,
+   "min": 0.5340976501462235,
+   "max": 1.227790657495417,
+   "drags_with_other_surface_H2_abs_x_over_0_1": 85
+  },
+  "one_pixel_without_other_surface_H2": {
+   "n": 648,
+   "changed_over_1pct": 539,
+   "over_5pct": 139,
+   "max_abs_dev": 0.13850871053510339,
+   "median_abs_dev": 0.03204874767735749,
+   "note": "diagnostic only; the deployed estimator uses all hypotheses"
+  }
+ }
+]

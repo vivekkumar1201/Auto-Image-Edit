@@ -24,7 +24,7 @@ Pre-registered Evaluation and Negative Results}
 
 \author{{[Author Name(s)]}\\ {[Affiliation(s)]}\\ to be completed}
 
-\markboth{Draft V2.1, 19 December 2026}{Reliability-Aware Multi-Hypothesis Scale Estimation for Object Relocation}
+\markboth{Draft V2.2, 19 December 2026}{Reliability-Aware Multi-Hypothesis Scale Estimation for Object Relocation}
 
 \maketitle
 
@@ -35,8 +35,9 @@ methods that infer it rely on one cue without a reliability estimate. We study a
 a two-dimensional drop alone. We show that scale is identifiable only when the destination ray meets a single support
 surface, that for points on one plane it depends only on that plane's vanishing line, so that a depth-fitted plane
 and a calibrated horizon estimate the same quantity, and we derive how depth and horizon errors propagate into the log
-scale. On the ReS benchmark the dominant error is a compression of predicted depth contrast (slope $0.42$, 95\,\%
-CI $[0.24, 0.56]$) rather than noise or drift along the drag. The proposed estimator generates contact-depth,
+scale. On the ReS benchmark predicted depth contrast is compressed (slope $0.42$, 95\,\% CI $[0.24, 0.56]$);
+compression and move-specific residual variation account for similar shares of the raw depth-ratio error (48\,\% and
+50\,\%), and the error does not grow along the drag. The proposed estimator generates contact-depth,
 support-plane and horizon hypotheses, gives each a learned heteroscedastic reliability, fuses only mutually compatible
 hypotheses and keeps the alternatives. Under a pre-registered protocol (162 directed moves, pair-grouped
 cross-validation, nested model selection, pair-cluster bootstrap intervals) it reaches the lowest mean absolute
@@ -44,8 +45,10 @@ log-scale error, $0.243$, but does not significantly improve on a fitted depth-o
 $-0.019$, CI $[-0.044, +0.005]$. The result depends on the plane-fitting seed ($0.243$--$0.256$). Every automatic
 method fails on large changes: moves that shrink an object below $0.67\times$ are overestimated by $+0.45$ in log
 scale and moves that enlarge it beyond $1.5\times$ are underestimated by $-0.52$. Raw intervals under-cover (nominal
-95\,\% $\rightarrow$ 72\,\%), conformal calibration restores 88\,\%, and no feature we tried ranks errors, so
-abstention brings no gain. When the user's foreground intent is known, a constant prior beats every automatic method.
+95\,\% $\rightarrow$ 72\,\%); split-conformal calibration with disjoint fitting and scoring sets reaches 95\,\%,
+with intervals that span a factor of about nine, and no feature we tried ranks errors, so abstention brings no gain. A
+post hoc amendment corrects three implementation defects found by an external review; it changes the mean error by
+less than $0.001$. When the user's foreground intent is known, a constant prior beats every automatic method.
 The per-drag preview path costs 6.4\,ms on a laptop-class x86 CPU; no Apple Silicon measurement was made.
 \end{abstract}
 
@@ -89,8 +92,9 @@ risk is spatially varying error, which no relocation method models.
 \subsection{Contributions}
 (1)~A formulation of drop-based apparent-scale inference with an identifiability statement, a proof that the
 support-plane and horizon rules estimate the same vanishing line, and a first-order error-propagation analysis
-(Section~\ref{sec:prelim}). (2)~An error analysis on real photographs that identifies depth-contrast compression as
-the dominant error and rejects error accumulation along the drag (Section~\ref{sec:compression}). (3)~A
+(Section~\ref{sec:prelim}). (2)~An error analysis on real photographs that quantifies depth-contrast compression,
+which accounts for about half of the raw depth-ratio error, and rejects error accumulation along the drag
+(Section~\ref{sec:compression}). (3)~A
 reliability-aware multi-hypothesis estimator with compatibility-clustered fusion, retained alternatives and conformal
 intervals, whose pretrained networks are frozen and whose interactive path runs in milliseconds on a CPU
 (Section~\ref{sec:method}). (4)~A pre-registered, pair-grouped evaluation of ten arms with paired confidence
@@ -237,8 +241,8 @@ All statements of this section are checked numerically by unit tests in the rele
 the mask $M$, the metric depth $\hat Z$ and the camera's horizon $\boldsymbol\ell_\infty$. Scale branch (top): Stage 1
 forms the contact-depth (H1), support-plane (H2$_k$) and horizon (H3) hypotheses; Stage 2 weights each by a
 heteroscedastic reliability model and combines compatible hypotheses by a Gaussian product. The fusion plot shows the
-real per-hypothesis densities of the deployed estimator, which was fitted on all 162 moves, so this example is
-in-sample. Placement branch (bottom): the selected pixels are resized by $\hat s$ with their base at $\mathbf{q}$; the
+real per-hypothesis densities of the deployed estimator (Amendment 2, configuration c1, which fuses H1 and H2$_k$; H3
+is formed but not fused), which was fitted on all 162 moves, so this example is in-sample. Placement branch (bottom): the selected pixels are resized by $\hat s$ with their base at $\mathbf{q}$; the
 hole is left unfilled. Dashed cards are optional or proposed and are not evaluated. The networks are frozen; only the
 fusion stage is fitted.}\label{fig:arch}
 \end{figure*}
@@ -270,7 +274,9 @@ GeoCalib's roll, pitch and focal length, with covariance propagated from GeoCali
 \textbf{H23} fuses the normalised source-plane line and the horizon line by information weighting, then applies
 Eq.~\eqref{eq:line}. An optional \emph{gate}, fixed before evaluation, keeps H3/H23 only when the source plane's
 vanishing line lies within $0.2H$ of the horizon and the source plane has inliers near $\mathbf{q}$, which approximates
-``both points on one horizontal surface''. Fig.~\ref{fig:hyp} shows the hypotheses on a ReS photograph.
+``both points on one horizontal surface''. In the registered implementation H23 lacked the two gate features, so the
+gate rejected all 142 H23 hypotheses and the gated configurations c3 and c5 used H1, H2 and H3 only;
+Section~\ref{sec:amend2} reports the corrected run. Fig.~\ref{fig:hyp} shows the hypotheses on a ReS photograph.
 
 \begin{figure*}[t]\centering
 \includegraphics[width=0.85\textwidth]{fig2_hypotheses.pdf}
@@ -281,10 +287,14 @@ planes.}\label{fig:hyp}
 \end{figure*}
 
 \subsection{Error Model and Reliability}\label{sec:compression}
-Before modelling reliability we asked what the dominant error is. On the 162 ReS moves, with $x$ the depth-ratio
+Before modelling reliability we asked where the error comes from. On the 162 ReS moves, with $x$ the depth-ratio
 hypothesis (Fig.~\ref{fig:comp}), correlated errors accumulating along long drags would make $|x-y|$ grow with drag
 length; they do not (Spearman $0.05$, CI $[-0.15, 0.25]$). Compression predicts $x\approx\beta y$ with $\beta<1$ and is
-supported: $\beta=0.42$, CI $[0.24, 0.56]$. Proposition~\ref{prop:power} gives one mechanism.
+supported: $\beta=0.42$, CI $[0.24, 0.56]$. Proposition~\ref{prop:power} gives one mechanism. Compression is not the
+whole error, however. The mean squared error of $x$ splits exactly into a slope term $(\beta-1)^2\operatorname{Var}(y)$,
+a squared mean bias and the variance of the residual about the regression line. On ReS these account for 47.6\,\%,
+2.7\,\% and 49.7\,\%: compression and move-specific variation are of similar size, and correcting the slope alone could
+remove at most about half of the error.
 
 \begin{figure}[t]\centering
 \includegraphics[width=0.85\linewidth]{fig3_compression.pdf}
@@ -311,7 +321,11 @@ the other clusters are returned as alternatives, so incompatible surfaces are ne
 
 \subsection{Interval Calibration}
 An interval $\hat y\pm\hat q\,\hat\sigma$ is produced by normalised split-conformal calibration~\cite{landgraf2025uq}
-on out-of-fold residuals, where $\hat\sigma$ comes from a second-stage heteroscedastic model of the residual.
+on out-of-fold residuals, where $\hat\sigma$ comes from a second-stage heteroscedastic model of the residual. The
+guarantee of split conformal prediction requires that the scores come from data not used to fit $\hat\sigma$. The
+registered analysis (Amendment 1) used the same residuals for both, which voids that guarantee; the corrected
+procedure (Amendment 2) splits the inner out-of-fold residuals by image pair, fits $\hat\sigma$ on one half and computes
+the scores on the other.
 
 \subsection{Placement and Rendering}
 The baseline system renders by contact-anchored similarity $\mathbf{p}'=\mathbf{q}+s(\mathbf{p}-\mathbf{c})$ with
@@ -334,7 +348,8 @@ extent, the benchmark's simulated user input; the destination is used for nothin
 The protocol (primary metric, primary and secondary comparisons, arms, candidate set and strata) was committed before
 the first evaluation run. ReS had been used during development (error analysis, design and smoke runs), so all ReS
 results are development-set evidence. A post hoc calibration analysis was registered as an amendment before it was
-run. The magnitude sweep, the paired differences beyond the registered comparisons and the subgroup intervals of
+run. A second amendment, written after an external review and committed before its results were computed, corrects
+three implementation defects (Section~\ref{sec:amend2}); the registered results remain the record. The magnitude sweep, the paired differences beyond the registered comparisons and the subgroup intervals of
 Sections~\ref{sec:main}--\ref{sec:subgroups} were added after the registered run; they are descriptive and are not
 adjusted for multiplicity.
 
@@ -349,7 +364,8 @@ this paper uses it.
 The networks are frozen; only the reliability, prior and calibration models are fitted. Inside each outer training
 split, nested leave-one-fold-out cross-validation chooses among six pre-registered configurations
 (Table~\ref{tab:cands}) by mean absolute log error. The deployed model repeats this selection on all 162 moves; it
-chose configuration c3 (0.2414 against 0.2415 for c1) and is stored as a 10\,KB JSON file. It has no held-out accuracy
+chose configuration c3 (0.2414 against 0.2415 for c1) in the registered version and c1 (0.2416 against 0.2422 for
+c3) after Amendment 2, and is stored as a 10\,KB JSON file. It has no held-out accuracy
 of its own: accuracy is quoted from the cross-validated evaluation only. Fitting and evaluation run on a CPU in
 minutes; all timings in this paper were measured on a cloud Linux x86\_64 CPU.
 
@@ -547,16 +563,56 @@ truncated source & 18/16 & 0.420 [0.197, 0.647] & $-0.030$ [$-0.086$, $+0.031$] 
 
 \subsection{Uncertainty and Abstention}
 The raw posterior intervals under-cover: nominal 80\,\% and 95\,\% intervals cover 57\,\% and 72\,\% of moves.
-Conformal calibration restores 77\,\% and 88\,\% (Fig.~\ref{fig:cal}a), and honest 95\,\% intervals span a factor of
-about four. The predicted standard deviation barely ranks errors (Spearman 0.05), so the risk--coverage curve is flat
-and abstention brings no gain (Fig.~\ref{fig:cal}b). Errors are dominated by a compression shared by all cues, which no
-per-move feature we computed can see.
+Conformal calibration as registered (Amendment 1) gives 77\,\% and 88\,\% (Fig.~\ref{fig:cal}a), with 95\,\% intervals
+that span a factor of about four. That procedure reused its residuals (Section~\ref{sec:method}); with disjoint fitting
+and scoring halves (Amendment 2) coverage is 77\,\% and 95\,\%, and 95\,\% intervals widen to a mean log width of
+$2.25$, a factor of about nine (Section~\ref{sec:amend2}). The predicted standard deviation barely ranks errors (Spearman 0.05), so the risk--coverage curve is flat
+and abstention brings no gain (Fig.~\ref{fig:cal}b). About half of the error is a compression shared by all cues, which
+no per-move feature we computed can see.
 
 \begin{figure*}[t]\centering
 \includegraphics[width=0.8\textwidth]{fig6_calibration.pdf}
 \caption{(a) Interval coverage before and after conformal calibration. (b) Risk--coverage; the oracle orders moves by
 true error.}\label{fig:cal}
 \end{figure*}
+
+\subsection{Post Hoc Corrections (Amendment 2)}\label{sec:amend2}
+An external review of the released code found three defects, all reproduced before the correction was specified:
+(i)~H23 lacked the gate features, so no H23 hypothesis ever passed the gate; (ii)~a drop on the object's own contact
+($\mathbf{q}=\mathbf{c}$) changed its scale by more than 1\,\% in 139 of 162 moves (range $0.86$--$1.05$), although every
+raw hypothesis is exactly zero there, because the learned offsets $b_j$ and the prior mean were applied regardless of
+drag length; (iii)~the interval calibration reused its residuals (Section~\ref{sec:method}). The amendment, committed
+before any amended result was computed, (A2.1) gives H23 the gate features of its H3, (A2.2) multiplies the prior mean
+and every $b_j$ by $g(d)=\min(1,d/d_0)$, where $d=\max(|\Delta u|/W,|\Delta v|/H)$ and $d_0=0.05$ was fixed from the
+inputs alone (2 of 162 ReS drags are shorter), and (A2.3) splits the calibration residuals by image pair. The full
+protocol was rerun with nested selection; a rerun without corrections reproduces the registered predictions exactly.
+
+\begin{table}[t]\centering\scriptsize
+\setlength{\tabcolsep}{2pt}
+\caption{Amendment 2, post hoc. E12 under each correction, with pair-cluster bootstrap 95\,\% CIs. $\Delta$reg:
+E12(variant) $-$ registered E12. H23: H23 observations in the selected models on held-out moves.}\label{tab:amend2}
+\resizebox{\linewidth}{!}{\begin{tabular}{lcccc}
+\toprule
+Variant & Mean $|e|$ & E12 $-$ E2 & $\Delta$reg & H23 \\
+\midrule
+Registered & 0.2426 & $-0.019$ [$-0.044$, $+0.005$] & -- & 0 \\
+A2.1 & 0.2435 & $-0.018$ [$-0.043$, $+0.006$] & $+0.0009$ [$-0.0003$, $+0.0021$] & 22 \\
+A2.2 & 0.2427 & $-0.019$ [$-0.044$, $+0.005$] & $+0.0001$ [$+0.0000$, $+0.0002$] & 0 \\
+Both & 0.2436 & $-0.018$ [$-0.043$, $+0.006$] & $+0.0009$ [$-0.0002$, $+0.0022$] & 22 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:amend2} gives the results. With the gate features, 54 of 142 H23 hypotheses pass the gate and 22 are
+used on held-out moves, but the selected configurations are unchanged (c1 in three folds, c3 in two), and the error
+rises slightly, by less than $0.001$. The conclusion of the primary comparison is unchanged. With the deployed
+estimator refitted under both corrections, a drop on the object's own contact now returns a scale of exactly 1 in all
+162 moves. A one-pixel drag, however, still changes the scale by more than 1\,\% in 137 of 648 cases (four directions
+per move; 539 before the amendment), with a maximum of 45\,\%. The cause is the H2 hypotheses for a surface other than
+the source's, which are discontinuous by design where a depth edge lies beside the contact: without them, 47 of 648
+cases change by more than 1\,\%, with a maximum of 9.2\,\%. We report this as an open defect rather than tune it away. With split
+calibration, 80\,\% and 95\,\% intervals cover 77\,\% and 95\,\% of moves, with mean log widths $0.89$ and $2.25$ (registered
+procedure: 77\,\% and 88\,\%, widths $0.86$ and $1.51$); each fold now has 63--68 scores instead of 126--131.
 
 \subsection{Robustness: Plane-Fitting Seed and Quantisation}
 Re-running the whole protocol under four other RANSAC seed schemes gives E12 errors of 0.246--0.256
@@ -623,7 +679,8 @@ Drag preview, end to end & -- & 0.01$^{b}$ & 6.4\,ms \\
 % ======================================================================
 \section{Limitations and Discussion}\label{sec:disc}
 The formulation's main practical consequence was confirmed: plane and horizon cues estimate one line, and fusing them
-is useful only when both describe the same surface; on furniture-heavy ReS the gate rarely holds. The compression
+is useful only when both describe the same surface; on furniture-heavy ReS the gate holds for 54 of 142 H23
+hypotheses once the registered defect is corrected, and adding them does not reduce the error. The compression
 analysis explains why depth-based scaling is biased towards no change at both ends of the scale range
 (Fig.~\ref{fig:mag}), and why correcting it did not help: dividing by $\beta\approx0.42$ amplifies the noise of every
 observation, and at this sample size the prior cannot pay for it. What helped is modest: fusing hypotheses with the
@@ -637,13 +694,16 @@ development; the confirmatory capture of Section~\ref{sec:data} is designed but 
 throughout: a click at an interior point selected only part of the object on one test photograph (IoU 0.49), so joint
 segmentation remains necessary. GeoCalib is not deterministic between runs, RANSAC is not stable across seeds, and the
 outdoor depth checkpoint is used on indoor scenes. The failure cases are truncated sources, drops onto a different
-surface than the depth cues indicate, and large changes of scale in either direction. No 3D translation, rendering
+surface than the depth cues indicate, and large changes of scale in either direction. The estimator is exactly
+scale-preserving for a drop on the object's own contact only after Amendment 2, and it is still not continuous there:
+a hypothesis for a different surface observed beside the contact can move the estimate by up to 45\,\% for a one-pixel
+drag. No 3D translation, rendering
 quality or user study is evaluated, and no Apple Silicon measurement exists.
 
 % ======================================================================
 \section{Conclusion}
 We formulated drop-based apparent-scale inference, derived how depth and horizon errors reach the log scale,
-identified depth-contrast compression as the dominant error on real photographs, and evaluated a reliability-aware
+quantified depth-contrast compression, about half of the raw depth-ratio error on real photographs, and evaluated a reliability-aware
 multi-hypothesis estimator under a pre-registered protocol. The estimator gives the lowest mean error among automatic
 methods (0.243) but does not significantly beat a fitted depth-only model ($-0.019$, CI $[-0.044,+0.005]$); its
 advantage lies in fewer large errors, on moves away from the camera and with several support surfaces. All automatic
@@ -675,6 +735,14 @@ python experiments/v2/phase5.py \
 python experiments/v2/calibrate_uncertainty.py \
     $R/hypotheses_res_h3.json \
     $R/phase5/selection.json $R/phase5_calibration
+python experiments/v2/extract.py DATA $C \
+    $R/hypotheses_res_h3_a2.json \
+    --horizons $R/geocalib_res.json
+python experiments/v2/fit_artifact.py \
+    $R/hypotheses_res_h3_a2.json \
+    studio_assets/v2_estimator.json --amendment2
+python experiments/v2/amendment2.py \
+    $R/amendment2 --cache $C
 python experiments/v2/paper_tables.py
 python experiments/v2/model_params.py
 python paper/v2/figures/make_figures.py \
