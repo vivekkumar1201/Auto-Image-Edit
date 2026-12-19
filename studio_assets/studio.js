@@ -23,7 +23,7 @@ async function api(url, options){
 function controls(){
   $("process").disabled=busy || !run || !(box || objectPoint) || !target;
   $("process").textContent=prepared?"Update placement":"Process photo";
-  for(const name of ["auto","select","place","scene","rule","upload","sample","shadow"]) $(name).disabled=busy;
+  for(const name of ["auto","select","place","scene","rule","refine","upload","sample","shadow"]) $(name).disabled=busy;
 }
 function cards(){
   $("stages").replaceChildren();
@@ -42,6 +42,11 @@ function draw(){
   if(!artifacts[active]) return;
   ctx.drawImage(artifacts[active].img,0,0);
   if(active!=="source") return;
+  if(mode==="refine" && artifacts.cutout){
+    ctx.fillStyle="rgba(6,10,8,.58)";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(artifacts.cutout.img,0,0);
+  }
   ctx.lineWidth=Math.max(2,canvas.width/220);ctx.strokeStyle="#c5f193";
   if(objectPoint){ctx.beginPath();ctx.arc(...objectPoint,6,0,2*Math.PI);ctx.stroke();}
   if(box) ctx.strokeRect(box[0],box[1],box[2]-box[0],box[3]-box[1]);
@@ -59,7 +64,7 @@ function geometryReset(){
   for(const id of ["sourceZ","targetZ","scale"])$(id).textContent="—";
 }
 function invalidate(){
-  prepared=false;geometryReset();
+  $("review").hidden=true;prepared=false;geometryReset();
   for(const key of ["mask","cutout","plate","depth"])delete artifacts[key];
   $("raw").hidden=true;show("source");controls();
 }
@@ -68,7 +73,7 @@ async function loadArtifact(key){
   const img=new Image();img.src=url;await img.decode();artifacts[key]={url,img};
 }
 async function loadPhoto(blob,sample){
-  busy=true;controls();run=null;box=target=objectPoint=reference=null;prepared=false;artifacts={};geometryReset();
+  $("review").hidden=true;busy=true;controls();run=null;box=target=objectPoint=reference=null;prepared=false;artifacts={};geometryReset();
   $("download").hidden=$("raw").hidden=true;$("status").textContent="Preparing photo…";cards();draw();
   try{
     const form=new FormData();form.set("image",blob,"photo");
@@ -83,6 +88,9 @@ async function loadPhoto(blob,sample){
 function setMode(next){
   mode=next;for(const id of ["auto","select","place"])$(id).setAttribute("aria-pressed",id===next);
   show("source");
+  if(next==="refine")$("caption").textContent="The current selection is highlighted. Drag a box around the whole object to repeat the edit at the same destination.";
+  if(next==="select")$("caption").textContent="Drag a box around the object, then choose its destination.";
+  if(next==="place")$("caption").textContent="Tap where the object’s base should rest.";
   if(next==="reference")$("caption").textContent="Tap a nearby visible patch of the intended surface. The drop point stays fixed.";
 }
 let previewPending=false;
@@ -119,7 +127,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
   if(!drag || busy)return;
   const p=location(e);
-  if(mode==="select")box=[Math.min(p[0],drag[0]),Math.min(p[1],drag[1]),Math.max(p[0],drag[0]),Math.max(p[1],drag[1])];
+  if(mode==="select" || mode==="refine")box=[Math.min(p[0],drag[0]),Math.min(p[1],drag[1]),Math.max(p[0],drag[0]),Math.max(p[1],drag[1])];
   else if(mode!=="reference")target=p;
   draw();
   if(mode==="place")previewDrag();
@@ -138,14 +146,30 @@ canvas.onpointerup=e=>{
     }else{target=release;processRun();}
     controls();return;
   }
+  if(mode==="refine"){
+    if(!box || box[2]-box[0]<3 || box[3]-box[1]<3){
+      box=null;draw();$("status").textContent="Draw a larger box around the whole object.";return;
+    }
+    objectPoint=reference=null;
+    invalidate();setMode("place");processRun();return;
+  }
   if(mode==="select"){
-    reference=objectPoint=null;invalidate();
+    reference=objectPoint=target=null;invalidate();
     if(!box || box[2]-box[0]<3 || box[3]-box[1]<3){box=null;$("status").textContent="Drag a larger selection."; }
     else{setMode("place");$("status").textContent="Click the surface where the object's base should rest.";}
   }else if(prepared || objectPoint){processRun();}
   controls();
 };
-canvas.onpointercancel=()=>{drag=null;invalidate();};
+canvas.onpointercancel=()=>{
+  drag=null;
+  if(mode==="refine"){box=null;draw();return;}
+  invalidate();
+};
+$("refine").onclick=()=>{
+  if(busy || !prepared || !target || !objectPoint)return;
+  setMode("refine");
+  $("status").textContent="Draw around the original object. The destination stays fixed.";
+};
 for(const id of ["auto","select","place"])$(id).onclick=()=>setMode(id);
 $("scene").onchange=invalidate;
 $("rule").onchange=()=>{
@@ -169,11 +193,15 @@ async function processRun(){
   busy=true;controls();
   try{
     if(!prepared){
-      await block("mask",objectPoint ? {point:objectPoint} : {box},"Extracting with MobileSAM");
+      const selection=await block("mask",objectPoint ? {point:objectPoint} : {box},"Extracting with MobileSAM");
       await block("depth",{scene:$("scene").value},"Estimating metric depth");
       $("raw").href="/api/runs/"+run+"/files/meters";$("raw").hidden=false;
       await block("plate",{},"Filling source with Big-LaMa");
       prepared=true;
+      $("review").hidden=!objectPoint;
+      $("reviewHint").textContent=selection.suggestBox
+        ? "MobileSAM gave this selection a low score. Check the outline for missing parts or extra background."
+        : "If the outline misses part of the object, redraw it without moving the destination.";
     }
     geometryReset();
     const data=await block("place",{target,reference,rule:$("rule").value,shadow:$("shadow").checked},"Compositing");

@@ -24,6 +24,12 @@ Both depth rules improve on fixed size. The paired intervals leave their ranking
 
 [Experiment protocol](experiments/scale/README.md) · [All scores](experiments/scale/results/summary.csv) · [Paired intervals](experiments/scale/results/contrasts.csv)
 
+### Refining a selection
+
+After a point edit, choose **Refine selection with a box**. The editor highlights the current cutout on the source photo. Draw around the entire object to rerun segmentation, depth, filling and placement with the same destination. The option is available for every point selection. A low MobileSAM score adds a hint, but a high score can still correspond to the wrong object.
+
+On the same 162 moves, boxes simulated by expanding the annotated source bounds by 10% on each side reduced mean calibrated width error from 61.22% to 35.00%. In the 58 enlargement cases, error fell from 53.31% to 25.06%. These boxes expose information about the source extent. The original one-drag result remains 61.22%. The [selection study](experiments/scale/README.md#follow-up-on-source-selection) includes less precise boxes and tests how often a correction helps.
+
 ## Default support check
 
 ![Two branches share a MobileSAM object mask and a Depth Anything V2 depth map. The foreground branch estimates scale and visibility. The background branch fills the former object location with Big-LaMa. Alpha compositing produces the edited photo.](docs/figures/relocation-architecture.png)

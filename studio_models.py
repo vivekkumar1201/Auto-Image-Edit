@@ -58,11 +58,19 @@ def sam_model():
     return sam_model_registry["vit_t"](checkpoint=str(verified("mobile_sam.pt"))).eval()
 
 
-def extract_mask(image, box=None, point=None):
-    import numpy as np
+def encode_selection(image):
     from mobile_sam import SamPredictor
     predictor = SamPredictor(sam_model())
     predictor.set_image(image, image_format="BGR")
+    return predictor
+
+
+def extract_mask(image, box=None, point=None):
+    return decode_selection(encode_selection(image), box=box, point=point)
+
+
+def decode_selection(predictor, box=None, point=None):
+    import numpy as np
     if point is None:
         masks, scores, _ = predictor.predict(box=np.asarray(box), multimask_output=False)
         selected = 0

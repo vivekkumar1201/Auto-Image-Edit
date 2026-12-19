@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from selection_review import suggest_box
 from studio import app
 
 
@@ -28,7 +29,7 @@ def check():
         return image
 
     original = load_png("source")
-    process("mask", box=[206, 151, 418, 396])
+    assert not process("mask", box=[206, 151, 418, 396])["suggestBox"]
     mask = load_png("mask")
     assert 0.03 < np.mean(mask > 0) < 0.4
     assert np.array_equal(load_png("cutout")[:, :, 3], mask)
@@ -60,7 +61,8 @@ def check():
     resolved = process("place", target=edge_target, reference=[156, 490])
     assert resolved["support"] == "Reference surface"
     assert client.post(base+"/place", json={"target": [-1, 50]}).status_code == 400
-    process("mask", point=[291, 300])
+    selected = process("mask", point=[291, 300])
+    assert selected["suggestBox"] == suggest_box(selected["confidence"])
     assert load_png("mask")[300, 291] == 255
     process("depth", scene="outdoor")
     process("plate")

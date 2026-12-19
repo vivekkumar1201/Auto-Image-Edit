@@ -17,6 +17,7 @@ from werkzeug.exceptions import HTTPException
 from placement import SurfaceChoice, placement_geometry
 from relocate import render_move
 from scale_model import anchor, measure
+from selection_review import suggest_box
 from studio_models import clean_plate, estimate_depth, extract_mask
 
 SCALE_WEIGHTS = json.loads(Path(__file__).with_name("scale_weights.json").read_text())["combined"]
@@ -104,7 +105,7 @@ def process(key, stage):
                 abort(400, "No distinct object found. Try a tighter selection.")
             run.clear()
             run.update(source=image, mask=mask, cutout=np.dstack([image, mask]))
-            stats.update(confidence=score)
+            stats.update(confidence=score, suggestBox="point" in args and suggest_box(score))
             outputs = ["mask", "cutout"]
         elif stage == "depth":
             scene = args.get("scene")

@@ -49,3 +49,25 @@ Select **Calibrated · depth and drag** in the studio for the experimental estim
 Run `python experiments/scale/verify.py experiments/scale/results` with Python 3.12 to check fold assignments, reported means and medians, hit counts, RGB agreement, locality, evaluation regions and deployment weights. It needs only the standard library. Run it against the checked-in reference run. A new fit on a different backend can change the deployment coefficients.
 
 To recreate the comparison plot and four-example figure after running the commands above, install Matplotlib and use `python experiments/scale/figures.py ../run ../gallery ../figures`. The architecture figure uses the bundled gallery sample, a point at (291, 300), an outdoor depth prediction and the calibrated rule at (156, 443).
+
+## Follow-up on source selection
+
+The correction study keeps the reference endpoint and five existing weight sets fixed. From the same source embedding, MobileSAM decodes the original point and three simulated source boxes. We replay the click and require bitwise agreement with every cached point mask. A tight box uses the inclusive bounds of the visible source annotation. For the other two prompts we extend **each side** by 10% or 25% of the corresponding source dimension, rounded to pixels and clipped at the frame. These are synthetic prompts derived from annotations. They supply more information than one click. They do not simulate the full range of user drawing errors.
+
+Run these commands after the primary RGB audit, using the same paths as above.
+
+```sh
+export PYTHONPATH=.
+python experiments/scale/prompts.py ../res-data ../scale-cache ../prompt-cache
+python experiments/scale/selection_study.py ../res-data ../scale-cache ../prompt-cache ../run
+python experiments/scale/prompt_changes.py ../run
+python experiments/scale/selection_rgb.py ../res-data ../scale-cache ../prompt-cache ../run ../edits
+# Optional, with Matplotlib installed
+python experiments/scale/prompt_figure.py ../res-data ../scale-cache ../prompt-cache ../run ../edits ../prompt_examples.jpg
+```
+
+- [Prompt scores](results/prompt_moves.csv) include four scaling rules for each of four prompts per move. The rule only receives the resulting mask, depth and destination. Source IoU measures agreement with the original annotation. A remnant flag indicates over 10% of the annotated source outside both the removal region and the nonzero relocated opacity. It does not measure human perception.
+- [Summaries](results/prompt_summary.csv) include two correction simulations. The first (`review`) substitutes the 10% box when the original MobileSAM score is below 0.80. We added `review25` after observing that the first cutoff rarely triggered. Its threshold is the lower quartile of scores on the four training folds for each held-out fold. Both assume that every prompted correction is accepted.
+- [Paired differences](results/prompt_contrasts.csv) use 10,000 pair bootstrap samples on the calibrated rule. The random comparator averages over uniform random subsets with the same number of corrections as `review25`. For a corrected fraction f, its expected metric is (1−f) times the point metric plus f times the box metric. Intervals condition on this fraction, the fits and the chosen cutoffs.
+- [Width changes](results/prompt_changes.csv) compare the calibrated point and 10% box within the same post hoc reference size groups as the main study. Ties mean identical absolute percentage error. The overall interval uses the original paired contrasts.
+- [RGB region measurements](results/prompt_rgb_errors.csv) and [pooled scores](results/prompt_rgb_summary.csv) compare the original point renders with new 10% box renders under two-cue scaling. The quartile policy selects one of these outputs for each task. The 0% and 25% boxes are evaluated for geometry only.

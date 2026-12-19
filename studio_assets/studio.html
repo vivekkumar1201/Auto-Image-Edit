@@ -15,6 +15,10 @@
 <label class="check"><input type="checkbox" id="shadow"> Approximate contact shadow</label>
 <button class="primary" id="process" disabled>Process photo</button>
 <p role="status" id="status">Loading…</p>
+<div id="review" hidden>
+  <p id="reviewHint"></p>
+  <button id="refine" aria-describedby="reviewHint">Refine selection with a box</button>
+</div>
 <div class="metrics"><h2>Placement</h2><dl><dt>Source depth</dt><dd id="sourceZ">—</dd><dt>Destination depth</dt><dd id="targetZ">—</dd><dt>Object scale</dt><dd id="scale">—</dd></dl></div>
 <button class="sample" id="sample">Load sample photo</button></aside>
 <section class="outputs"><div class="top"><h2>Processing outputs</h2><a hidden id="raw">Download metric depth (.npy)</a></div><div id="stages"></div></section>
