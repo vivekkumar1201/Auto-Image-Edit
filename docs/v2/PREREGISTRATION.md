@@ -109,4 +109,35 @@ With e = ŷ − y and APE = 100·|exp(e) − 1|:
 
 ## 7. Amendments
 
-(none)
+### Amendment 1 (2026-12-19): uncertainty calibration. Exploratory and post hoc.
+
+Defined **after** the Phase 5 results showed under-coverage (nominal 95 % → 72 %) and a flat risk–coverage curve.
+It changes none of the point predictions and none of the §2 comparisons. Script:
+`experiments/v2/calibrate_uncertainty.py`.
+
+* Base predictor: E12, with the configuration chosen per outer fold as in §3.
+* Calibration data: for outer fold k, out-of-fold predictions on the 4 training folds (inner leave-one-fold-out,
+  the same selected configuration). Outer-fold-k labels are never used.
+* U0: the raw posterior sd (as in Phase 5).
+* U1, **variance model:** a heteroscedastic Gaussian of the residual e = ŷ − y, with zero mean and
+  log var = w·φ. The features φ are:
+  * log posterior sd;
+  * sd of the raw hypothesis values (cue disagreement);
+  * number of hypotheses;
+  * winning-cluster probability;
+  * number of alternative clusters;
+  * adv and bbox_h;
+  * truncated;
+  * number of planes.
+  These are all inference-time quantities.
+* U2, **normalised split-conformal:** the interval is ŷ ± q·σ̂, where σ̂ comes from U1 and q is the
+  ⌈(n+1)(1−α)⌉-th smallest |e|/σ̂ among the calibration residuals, for α = 0.2 and 0.05.
+* Metrics:
+  * coverage at 80 % and 95 %;
+  * mean interval width (log units);
+  * Gaussian NLL (U0, U1);
+  * AURC, with moves ordered by σ̂;
+  * risk at 50 % coverage.
+  References: oracle AURC (ordered by the true |e|) and random AURC (= mean |e|).
+* Comparison: U1 − U0 in AURC, with pair-cluster bootstrap 95 % CI (10,000 resamples, seed 0). It is descriptive;
+  no correction for multiplicity.

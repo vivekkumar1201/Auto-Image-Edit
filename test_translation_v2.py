@@ -187,3 +187,15 @@ class EstimatorEndToEnd(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_conformal_calibrator_covers_heteroscedastic_noise():
+    from translation_v2.calibration import Calibrator
+    rng = np.random.default_rng(3)
+    f = rng.uniform(-1, 1, (4000, 2)); sd = np.exp(0.8 * f[:, 0]); e = rng.normal(0, sd)
+    c = Calibrator().fit(f[:2000], e[:2000])
+    s = c.sd(f[2000:])
+    assert np.corrcoef(np.log(s), np.log(sd[2000:]))[0, 1] > 0.95
+    lo, hi = c.interval(np.zeros(2000), f[2000:], 0.1)
+    cov = np.mean((lo <= e[2000:]) & (e[2000:] <= hi))
+    assert 0.87 < cov < 0.93
