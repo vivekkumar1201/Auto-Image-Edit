@@ -36,6 +36,12 @@ Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Dept
 
 ![Relocation Studio after processing the sample photograph](studio-view.png)
 
+## Support-aware relocation study
+
+The follow-up study reviews 2024–2026 placement and editing methods and examines how the intended support can differ from the visible depth at the drop point. It includes an architecture proposal, a failure analysis and a photographic evaluation protocol. Run `python benchmark_support.py` to reproduce its five constructed cases.
+
+[Paper (PDF)](paper/support-aware/manuscript.pdf) · [Editable draft](paper/support-aware/manuscript.docx) · [Literature and gap analysis](paper/support-aware/survey.md) · [Architecture](paper/support-aware/architecture.png)
+
 ## Research and reproducibility
 
 The paper evaluates the original geometry baseline on 20 synthetic moves. Run `python benchmark_scale.py` from the repository root to reproduce its diameter-error table. The model-backed studio above extends that baseline with segmentation, estimated depth and learned inpainting.

@@ -1,0 +1,21 @@
+digraph editor {
+ graph [rankdir=TB, bgcolor="white", nodesep=0.30, ranksep=0.30, pad=0.16, splines=polyline];
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#456977", fillcolor="#E8F1F4", margin="0.12,0.08"];
+ edge [fontname="DejaVu Sans", fontsize=9, color="#445863", arrowsize=0.7];
+ input [label="Photo + object box + drop pixel"];
+ mask [label="MobileSAM\ninstance mask / RGBA"];
+ depth [label="DA-2 metric\naxial depth estimate"];
+ fill [label="Big-LaMa\nclean background"];
+ {rank=same; mask;depth}
+ input -> {mask depth};
+ mask->fill;
+ candidate [label="Proposed: contact and surface hypotheses\nfit connected planes; retain alternatives",fillcolor="#FFF0CF",color="#976E26"];
+ decision [label="Proposed: probability of excessive scale error\naccept automatically or request one reference tap",fillcolor="#FFF0CF",color="#976E26"];
+ {mask depth}->candidate;candidate->decision;
+ warp [label="Anchor-preserving projection\nscale, footprint and visible alpha"];
+ decision->warp [label="resolved support"];
+ comp [label="Composite on clean background\noptional contact shadow"];
+ fill->comp;warp->comp;
+ log [label="Proposed: evaluation record\nchosen support, error, coverage, user actions",fillcolor="#FFF0CF",color="#976E26"];
+ comp->log;
+}
