@@ -57,6 +57,12 @@ CONFIGS = {
     "V2_H1H2": Config(types=("H1", "H2")),
     "V2_H1H2_nogain": Config(types=("H1", "H2"), calibrate_gain=False),
 }
+# Horizon configurations: used only when the hypotheses file contains H3 (extract.py --horizons).
+CONFIGS_H3 = {
+    "V2_H1H3_nogain": Config(types=("H1", "H3"), calibrate_gain=False),
+    "V2_all_nogain": Config(types=("H1", "H2", "H3", "H23"), calibrate_gain=False),
+    "V2_all": Config(types=("H1", "H2", "H3", "H23")),
+}
 
 
 def run(records, configs=CONFIGS, shuffle_seed=None):
@@ -100,7 +106,9 @@ if __name__ == "__main__":
     ap.add_argument("hypotheses", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("--shuffle", type=int, default=None, help="leakage check: shuffle training labels")
     a = ap.parse_args()
-    rows = run(load(a.hypotheses), shuffle_seed=a.shuffle)
+    recs = load(a.hypotheses)
+    cfg = dict(CONFIGS, **CONFIGS_H3) if any(h.name == "H3" for r in recs for h in r["hyps"]) else CONFIGS
+    rows = run(recs, configs=cfg, shuffle_seed=a.shuffle)
     with a.out.open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n"); w.writeheader(); w.writerows(rows)
     for s in summary(rows):

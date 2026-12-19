@@ -13,9 +13,9 @@ Legend: ✅ done · ◐ partial · — not started · ⛔ blocked (reason given)
 | Defects 2, 4, 5, 6, 7 | ✅ | ⛔ patch not received | — | — | Need patch |
 | Phase 2 literature survey | ✅ | ✅ `docs/v2/LITERATURE_SURVEY.md`, `paper/v2/references.bib` | ✅ primary sources read (levels R/A/M) | n/a | Patent US 9,542,722 unverified (Google Patents blocked); Wide2Long full text not read |
 | Phase 3 formulation | ✅ `docs/v2/FORMULATION.md` | n/a (theory) | ✅ 11 identity tests `test_formulation_v2.py`; empirical checks `experiments/audit_v2/heteroscedasticity.py` | ◐ in-sample only (β = 0.42 [0.24, 0.56]) | Held-out validation of Eq. 6; P1–P5 await Phase 5 |
-| Phase 4: support geometry (`geometry/`) | ✅ | ✅ plane IRLS + RANSAC, vanishing-line scale, line fusion, horizon line + covariance | ✅ synthetic (`test_translation_v2.py`) | n/a | GeoCalib run on real photos ⛔ (install not approved yet) |
-| Phase 4: hypotheses H1/H2_k (`translation_v2/hypotheses.py`) | ✅ | ✅ | ✅ synthetic; extracted on 162 ReS moves | ◐ smoke only | H3/H23 need GeoCalib ⛔ |
+| Phase 4: support geometry (`geometry/`) | ✅ | ✅ plane IRLS + RANSAC, vanishing-line scale, line fusion, horizon line + covariance | ✅ synthetic (`test_translation_v2.py`) | ✅ GeoCalib on 162 ReS photos | Support-surface test before fusing H3 |
+| Phase 4: hypotheses H1/H2_k (`translation_v2/hypotheses.py`) | ✅ | ✅ | ✅ synthetic; extracted on 162 ReS moves (H3 on 144) | ◐ smoke only; H3 hurts fusion (negative) | Gate H3 by surface compatibility |
 | Phase 4: σ models, Bayesian inversion, fusion, abstention (`translation_v2/`) | ✅ | ✅ | ✅ synthetic + harness tests (`test_v2_harness.py`) | ◐ smoke run (see `docs/v2/PHASE4_IMPLEMENTATION.md`) | Formal pre-registered evaluation = Phase 5 |
-| Stage D joint segmentation (MobileSAM candidates) | ✅ | ⛔ | — | — | MobileSAM install not approved yet; annotated masks used, declared |
+| Stage D joint segmentation (MobileSAM candidates) | ✅ | ◐ MobileSAM installed, box-prompt smoke IoU 0.89 (boxes from annotations) | — | — | Implement click → candidates → joint selection |
 | Phases 5–8 | ✅ | — | — | — | Phase 5 next |
 | Apple M4 Pro measurements | ✅ | — | — | ⛔ | Must run on the user's Mac |

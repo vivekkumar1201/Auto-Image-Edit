@@ -54,8 +54,33 @@ Pair-bootstrap 95 % CIs (10,000 resamples, seed 0) on differences in mean |Δlog
 - Pre-register these comparisons before running them: no-gain fusion vs E2, and shrunk-gain (β estimated with a prior centred at 1) vs full inversion.
 - ReS has only 13 large moves, so the power analysis (about 49 per stratum) still calls for an additional dataset.
 
+## Horizon cue H3/H23 (GeoCalib, added after install was approved)
+
+- `experiments/v2/calibrate.py` runs GeoCalib with its v1.0 pinhole weights from the GitHub release. Each photo is used at 384 px, the same pixel frame as the depth. Output: `results/geocalib_res.json`, 162 photos in 196 s on CPU. On p1_1 the line passes through the floor's vanishing region (checked visually).
+- `extract.py --horizons` writes `results/hypotheses_res_h3.json`. H3 is present for 144 moves; for the other 18 the contact point lies on or above the horizon. H23 is present for 142. H1 and H2 do not change (a test checks this).
+- On its own, H3 is worse than depth: mean |err| 0.379 vs 0.286 for H1 on the same 144 moves. The medians are close (0.190 vs 0.183), so the gap comes from the tail. That fits objects resting on tables, which the ground-plane assumption does not cover.
+
+| Method (smoke, `results/smoke_res_h3.csv`) | mean \|Δlog s\| | median APE % | within 10 % |
+|---|---|---|---|
+| V2 H1+H2, no gain | 0.256 | 18.1 | 55 |
+| V2 H1+H3, no gain | 0.279 | 18.9 | 48 |
+| V2 H1+H2+H3+H23, no gain | 0.274 | 18.7 | 48 |
+| V2 H1+H2+H3+H23, Bayesian inversion | 0.332 | 25.4 | 38 |
+
+Pair-bootstrap CIs:
+- all cues, no gain − H1+H2, no gain: **+0.018 [+0.003, +0.042]**. Adding the horizon makes things significantly worse.
+- H1+H3, no gain − E1: −0.009 [−0.035, +0.017].
+- all, inversion − all, no gain: +0.057 [+0.023, +0.091].
+
+The shuffled-label check gives the same picture as before: the prior has no skill.
+
+**Negative finding:** with the current outlier mixture, the horizon cue does not help on ReS. Most ReS objects are on furniture, so H3 often describes the wrong surface. The surface clustering does not reject it reliably. For Phase 5, a support-surface test is needed (for example, H3 counts only when the source plane is compatible with the ground line) before H3 is fused.
+
+## MobileSAM (installed, smoke only)
+
+MobileSAM `vit_t` (weights from the clone) was run with box prompts on 5 photos: mean IoU 0.893 against the annotated masks, 0.73 s per image on CPU. **The boxes came from the annotated masks**, so this only shows that the tool runs. It is not an automatic segmentation result. Stage D (click → candidate masks → joint selection) is still to be implemented.
+
 ## Blocked
 
-- **H3/H23 (horizon) on real photos:** this needs GeoCalib installed in this environment. The install request was refused by auto-mode and is waiting for the user's approval.
-- **Stage D (MobileSAM candidate masks):** the same install is needed. Until then, every result uses annotated masks, and that is stated wherever a result appears.
+- **Stage D:** the tools are installed, but the stage is not implemented yet. Until it is, every result uses annotated masks, and that is stated wherever a result appears.
 - Defects 2 and 4–7 need `size-translation-and-click-ranker.patch`, which has not been received.

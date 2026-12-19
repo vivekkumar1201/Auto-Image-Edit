@@ -44,3 +44,15 @@ def test_shuffled_labels_remove_prior_skill():
     t = {x["method"]: x["mean_abs_log"] for x in ev.summary(ev.run(RECORDS, configs=cfg))}
     assert s["V2_prior_only"] > s["E6_constant"] - 0.01   # no skill beyond a constant once labels are shuffled
     assert t["V2_prior_only"] < s["V2_prior_only"]        # real labels carry the signal
+
+
+def test_horizon_records():
+    recs = ev.load(ROOT / "experiments/v2/results/hypotheses_res_h3.json")
+    assert len(recs) == 162
+    assert sum(any(h.name == "H3" for h in r["hyps"]) for r in recs) == 144
+    for r in recs:
+        for h in r["hyps"]:
+            assert "y" not in h.features
+    # H1/H2 unchanged by adding the horizon
+    base = {r["case"]: [(h.name, round(h.x, 9)) for h in r["hyps"] if h.name in ("H1", "H2")] for r in RECORDS}
+    assert all(base[r["case"]] == [(h.name, round(h.x, 9)) for h in r["hyps"] if h.name in ("H1", "H2")] for r in recs)

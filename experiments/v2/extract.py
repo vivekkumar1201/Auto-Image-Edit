@@ -16,7 +16,8 @@ from scale_model import anchor
 from translation_v2.hypotheses import generate
 
 
-def main(root, cache, out):
+def main(root, cache, out, horizons=None):
+    cal = json.loads(horizons.read_text()) if horizons else {}
     records = []
     for f in sorted(cache.glob("*.npz")):
         name = f.stem
@@ -25,7 +26,8 @@ def main(root, cache, out):
         truth, extent, amodal = destination(root, name, depth.shape)
         q = anchor(extent)
         rng = np.random.default_rng(zlib.crc32(name.encode()))
-        hyps, ctx = generate(depth, mask, q, rng=rng)
+        hz = (np.array(cal[name]["lam"]), np.array(cal[name]["cov"])) if name in cal else None
+        hyps, ctx = generate(depth, mask, q, rng=rng, horizon=hz)
         records.append(dict(case=name, pair=name.split("_")[0], fold=fold(name), amodal=amodal,
                             hypotheses=[asdict(h) for h in hyps], context=ctx,
                             label=dict(y=math.log(width(truth) / width(mask)), source_width=width(mask),
@@ -33,10 +35,13 @@ def main(root, cache, out):
     out.write_text(json.dumps(records, indent=0, default=float))
     n2 = [sum(h["name"] == "H2" for h in r["hypotheses"]) for r in records]
     print(f"{len(records)} moves; H1 present {sum(any(h['name']=='H1' for h in r['hypotheses']) for r in records)}; "
-          f"H2 planes per move: mean {np.mean(n2):.2f}, none {sum(v == 0 for v in n2)}, >=2 {sum(v >= 2 for v in n2)}")
+          f"H2 planes per move: mean {np.mean(n2):.2f}, none {sum(v == 0 for v in n2)}, >=2 {sum(v >= 2 for v in n2)}; "
+          f"H3 {sum(any(h['name']=='H3' for h in r['hypotheses']) for r in records)}, "
+          f"H23 {sum(any(h['name']=='H23' for h in r['hypotheses']) for r in records)}")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("data", type=Path); ap.add_argument("cache", type=Path); ap.add_argument("out", type=Path)
-    a = ap.parse_args(); main(a.data, a.cache, a.out)
+    ap.add_argument("--horizons", type=Path, help="GeoCalib output of calibrate.py (enables H3/H23)")
+    a = ap.parse_args(); main(a.data, a.cache, a.out, a.horizons)
