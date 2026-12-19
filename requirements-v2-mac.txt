@@ -1,0 +1,5 @@
+# V2 on-device pipeline (Phase 6). Install on top of requirements-studio.txt (bash mac-studio.sh setup-v2).
+-r requirements-studio.txt
+geocalib @ https://codeload.github.com/cvg/GeoCalib/zip/1dedb29f94fc11b896c5f572005978aeebccd67f
+coremltools==9.0
+onnx==1.24.0

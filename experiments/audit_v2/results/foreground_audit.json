@@ -1,0 +1,241 @@
+{
+ "n_grow": 58,
+ "n_pairs": 58,
+ "n_over_1p5": 13,
+ "grouping_mismatches_vs_annotated": {},
+ "table": [
+  {
+   "method": "fixed",
+   "n": 58,
+   "median_ape": 25.461559658308072,
+   "mean_ape": 27.35104543129481,
+   "within_5": 0,
+   "within_10": 0,
+   "within_20": 24,
+   "abs_log": 0.3569952979914964,
+   "mean_ci": [
+    23.488649616378137,
+    31.64600117069185
+   ],
+   "median_ci": [
+    18.079409981814507,
+    27.77952755905512
+   ]
+  },
+  {
+   "method": "raw_depth_ratio",
+   "n": 58,
+   "median_ape": 16.124156646067153,
+   "mean_ape": 22.46021712692725,
+   "within_5": 4,
+   "within_10": 16,
+   "within_20": 35,
+   "abs_log": 0.2697627117993708,
+   "mean_ci": [
+    18.133836514043814,
+    27.200208714770696
+   ],
+   "median_ci": [
+    12.141082641195199,
+    20.759317259267622
+   ]
+  },
+  {
+   "method": "cursor_depth_fixed_fallback",
+   "n": 58,
+   "median_ape": 15.870176234208284,
+   "mean_ape": 22.251645993597776,
+   "within_5": 4,
+   "within_10": 15,
+   "within_20": 37,
+   "abs_log": 0.2674907653433968,
+   "mean_ci": [
+    18.00208604393119,
+    26.885594053350744
+   ],
+   "median_ci": [
+    14.165915133031785,
+    19.99015347986905
+   ]
+  },
+  {
+   "method": "fitted_depth",
+   "n": 58,
+   "median_ape": 14.613061183738116,
+   "mean_ape": 20.626474029271172,
+   "within_5": 12,
+   "within_10": 20,
+   "within_20": 35,
+   "abs_log": 0.25936453540546095,
+   "mean_ci": [
+    16.038807675525373,
+    25.61149942923222
+   ],
+   "median_ci": [
+    11.430287013360937,
+    20.504799206674516
+   ]
+  },
+  {
+   "method": "depth_plus_drag",
+   "n": 58,
+   "median_ape": 15.243984061978075,
+   "mean_ape": 22.515356038607088,
+   "within_5": 9,
+   "within_10": 14,
+   "within_20": 35,
+   "abs_log": 0.2740944001561739,
+   "mean_ci": [
+    17.804329328142657,
+    27.686974555200607
+   ],
+   "median_ci": [
+    12.648747940340199,
+    20.915194919196875
+   ]
+  },
+  {
+   "method": "foreground_conditioned",
+   "n": 58,
+   "median_ape": 10.770278048943437,
+   "mean_ape": 17.08338395386904,
+   "within_5": 14,
+   "within_10": 28,
+   "within_20": 43,
+   "abs_log": 0.194929562517044,
+   "mean_ci": [
+    12.761922947926124,
+    22.068692901997746
+   ],
+   "median_ci": [
+    7.120226736662561,
+    15.07717843278451
+   ]
+  },
+  {
+   "method": "growth_prior",
+   "n": 58,
+   "median_ape": 9.63382625952244,
+   "mean_ape": 15.426635171489847,
+   "within_5": 11,
+   "within_10": 30,
+   "within_20": 46,
+   "abs_log": 0.19576392659230302,
+   "mean_ci": [
+    11.630975248696647,
+    19.759689500700553
+   ],
+   "median_ci": [
+    8.149910767400362,
+    11.882575072126567
+   ]
+  }
+ ],
+ "strata": [
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "fixed",
+   "median_ape": 18.81188118811881,
+   "mean_ape": 20.158133118329133
+  },
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "raw_depth_ratio",
+   "median_ape": 14.123237132472877,
+   "mean_ape": 18.517736028195685
+  },
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "cursor_depth_fixed_fallback",
+   "median_ape": 14.815759000445347,
+   "mean_ape": 18.267354678128644
+  },
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "fitted_depth",
+   "median_ape": 12.16312381503643,
+   "mean_ape": 15.41027491018744
+  },
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "depth_plus_drag",
+   "median_ape": 14.06537747312705,
+   "mean_ape": 18.31438610743739
+  },
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "foreground_conditioned",
+   "median_ape": 9.070534119096234,
+   "mean_ape": 12.59441853090739
+  },
+  {
+   "stratum": "1.1-1.5",
+   "n": 45,
+   "method": "growth_prior",
+   "median_ape": 8.2136279926335,
+   "mean_ape": 7.969658267119366
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "fixed",
+   "median_ape": 52.659574468085104,
+   "mean_ape": 52.24958805309908
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "raw_depth_ratio",
+   "median_ape": 44.914709100135354,
+   "mean_ape": 36.107267084074984
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "cursor_depth_fixed_fallback",
+   "median_ape": 45.05967375224078,
+   "mean_ape": 36.04342362406786
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "fitted_depth",
+   "median_ape": 44.143901241742455,
+   "mean_ape": 38.68254790302253
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "depth_plus_drag",
+   "median_ape": 41.55564925727009,
+   "mean_ape": 37.05717503111758
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "foreground_conditioned",
+   "median_ape": 30.542773252103757,
+   "mean_ape": 32.62211041796705
+  },
+  {
+   "stratum": ">1.5",
+   "n": 13,
+   "method": "growth_prior",
+   "median_ape": 41.69045147898287,
+   "mean_ape": 41.239247532772275
+  }
+ ],
+ "conditioned_minus_prior": {
+  "mean_diff": 1.656748782379191,
+  "ci": [
+   -2.204288298890112,
+   5.884233061119738
+  ]
+ }
+}

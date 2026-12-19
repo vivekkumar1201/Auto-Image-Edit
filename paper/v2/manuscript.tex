@@ -1,0 +1,663 @@
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{figures/}}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newcommand{\ptil}{\tilde{\mathbf{p}}}
+\newcommand{\qtil}{\tilde{\mathbf{q}}}
+\newcommand{\ctil}{\tilde{\mathbf{c}}}
+\newcommand{\blam}{\boldsymbol{\lambda}}
+
+\title{Reliability-Aware Multi-Hypothesis Scale Estimation for Single-Image Object Relocation:\\
+Formulation, Pre-registered Evaluation and Negative Results}
+\author{Author names withheld for review}
+\date{Draft V2, 19 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+When a user drags an object to a new position in a single photograph, its apparent size must change with its
+distance from the camera. Recent geometry-aware editors leave this scale, or the destination depth, to the user;
+the methods that infer it use one cue and give no reliability estimate. We study automatic apparent-scale inference
+from a 2D drop alone.
+\begin{itemize}
+\item \emph{Formulation.} We show that scale is identifiable only when the destination ray meets a single support
+  surface. For points on one plane, scale depends only on that plane's vanishing line, so a depth-fitted plane and a
+  calibrated horizon are two estimators of the same quantity.
+\item \emph{Error analysis.} On the ReS benchmark the dominant error is \emph{compression} of predicted depth
+  contrast (slope $0.42$, 95\,\% CI $[0.24, 0.56]$), not noise.
+\item \emph{Estimator.} It generates contact-depth, support-plane and horizon hypotheses, gives each a learned
+  heteroscedastic reliability, and fuses only mutually compatible hypotheses, retaining the alternatives.
+\item \emph{Evaluation.} The protocol was pre-registered: 162 directed moves, pair-grouped cross-validation, nested
+  model selection.
+\end{itemize}
+The estimator reaches the lowest mean absolute log-scale error ($0.243$). It does \emph{not} significantly improve on
+a fitted depth-only model, the primary comparison: difference $-0.019$, 95\,\% CI $[-0.044, +0.005]$. The result
+depends on the RANSAC seed ($0.243$--$0.256$). Further negative findings:
+\begin{itemize}
+\item inverting the compression is worse than simple averaging;
+\item the uncertainty under-covers (nominal 95\,\% $\rightarrow$ 72\,\%), and conformal calibration restores only
+  part of the coverage;
+\item no feature we tried ranks errors, so abstention is useless;
+\item moves that enlarge by more than $1.5\times$ remain unsolved;
+\item when the user's foreground intent is known, a constant prior beats every automatic method.
+\end{itemize}
+The interactive preview path costs $6.4$\,ms per drag on a laptop-class CPU. We release code, pre-registration,
+per-move predictions and a power analysis (about 570 moves are needed for the effect size observed).
+\end{abstract}
+
+% ======================================================================
+\section{Introduction}
+
+\paragraph{Motivation.}
+Moving an object within a photograph is one of the most common edits. A plausible result needs the object to be
+segmented, the hole filled, occlusion handled and, critically, the object resized: an object moved towards the camera
+must grow, and one moved away must shrink. Recent editors render relocated objects with impressive realism.
+They nevertheless take the geometric change from the user:
+\begin{itemize}
+\item a 3D translation vector in PhyEdit~\cite{xu2026phyedit};
+\item a drag with explicit scale and depth offset in RoPEMover~\cite{oztas2026ropemover};
+\item a target box in ObjectMover~\cite{yu2025objectmover};
+\item a 3D transform in Diffusion Handles, GeoDiffuser and GeoEdit~\cite{pandey2024diffusionhandles,sajnani2025geodiffuser,he2026geoedit};
+\item a resize factor in PixelMan~\cite{jiang2025pixelman}.
+\end{itemize}
+Systems that infer size do exist: Iizuka et al.~\cite{iizuka2014repositioning} use a user-marked ground region, SEELE
+uses relative depth~\cite{wang2024res}, and PhyScale uses a fitted horizon with fixed camera height~\cite{li2026physcale}.
+Each relies on a single cue, and none reports how wrong it may be.
+
+\paragraph{Problem.}
+Given one RGB image $I$, an object mask $M$ and a destination pixel $\mathbf{q}$ where the object's base should land,
+estimate the apparent scale $s$ the object must take. We treat $s$ separately from the physical 3D translation, which
+additionally requires intrinsics and metric scale and has no ground truth on existing real-image data.
+
+\paragraph{Research gaps.}
+Our literature analysis (verification levels and per-paper notes in the supplementary survey) found four gaps:
+\begin{enumerate}
+\item No surveyed work measures the apparent-scale error of automatic relocation against real destination
+  photographs.
+\item No relocation method represents support-surface ambiguity, where one drop pixel admits several depths (a table
+  top, the floor behind it).
+\item No relocation method gives a calibrated per-move reliability.
+\item Metric-depth failures are dominated by global scale errors~\cite{jiang2026averages}, which cancel in depth
+  ratios, so the remaining risk is spatially varying error. No relocation method models it.
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item[C1] A formulation of drop-based apparent-scale inference. It includes an identifiability statement and shows
+  that the support-plane and horizon rules estimate the same vanishing line (Sec.~\ref{sec:prelim}).
+\item[C2] An error analysis on real photographs. It identifies depth-contrast compression as the dominant error and
+  rejects correlated-error accumulation (Sec.~\ref{sec:compression}).
+\item[C3] A reliability-aware multi-hypothesis estimator with compatibility-clustered fusion, retained alternatives and
+  conformal intervals (Sec.~\ref{sec:method}). Its pretrained networks are frozen, and its interactive path runs in a
+  few milliseconds on CPU.
+\item[C4] A pre-registered, pair-grouped evaluation of ten arms with confidence intervals, stratified and
+  protocol-separated analyses, seed-robustness and quantisation studies (Secs.~\ref{sec:setup}--\ref{sec:device}).
+  It reports a \emph{non-significant} primary result and several negative findings.
+\end{enumerate}
+We do not claim the first automatic resizing~\cite{iizuka2014repositioning,wang2024res,li2026physcale}, the first
+horizon-based scaling~\cite{hoiem2008perspective,li2026physcale}, or the first depth-aware
+relocation~\cite{oztas2026ropemover,xu2026phyedit,pandey2024diffusionhandles}.
+
+% ======================================================================
+\section{Related Work}
+
+\paragraph{Object relocation and manipulation.}
+\begin{itemize}
+\item Iizuka et al.~\cite{iizuka2014repositioning} reposition objects with size set from the depth of a user-marked
+  ground region.
+\item SEELE~\cite{wang2024res} introduced the ReS dataset (100 real image pairs) and resizes using MiDaS relative
+  depth. It is evaluated perceptually; size is not annotated.
+\item Diffusion- and transformer-based editors~\cite{pandey2024diffusionhandles,sajnani2025geodiffuser,jiang2025pixelman,yu2025objectmover,xu2026phyedit,oztas2026ropemover,liu2026spatialdiff,he2026geoedit}
+  give high-quality rendering, but take the destination depth, scale or box as input. SpatialDiff~\cite{liu2026spatialdiff}
+  learns scale implicitly from instructions.
+\item PhyScale~\cite{li2026physcale} infers apparent scale from a bounding-box contact and a ground-plane horizon with
+  fixed intrinsics. It is evaluated on renders and with plausibility judges, as is GenScale~\cite{li2026genscale}.
+\end{itemize}
+Our estimator could supply the missing inputs to these renderers.
+
+\paragraph{Object placement.}
+TopNet~\cite{zhu2023topnet} and BOOTPLACE~\cite{zhou2025bootplace} learn where an object plausibly fits and at what
+size. Neither conditions on a user-chosen destination for an object of fixed physical size.
+
+\paragraph{Single-view geometry and calibration.}
+\begin{itemize}
+\item Single-view metrology~\cite{criminisi2000svm} transfers lengths between points on a plane with a known vanishing
+  line.
+\item Hoiem et al.~\cite{hoiem2008perspective} relate object image height to the horizon.
+\item Zhu et al.~\cite{zhu2020svmwild} learn camera height and horizon priors.
+\item GeoCalib~\cite{veicht2024geocalib} estimates gravity and focal length with uncertainty. We use it for the
+  horizon cue.
+\end{itemize}
+
+\paragraph{Monocular metric depth and uncertainty.}
+\begin{itemize}
+\item We use Depth Anything V2~\cite{yang2024dav2}. Alternatives with metric or uncertainty outputs are Depth
+  Pro~\cite{bochkovskii2025depthpro}, UniDepthV2~\cite{piccinelli2025unidepthv2} and MoGe-2~\cite{wang2025moge2}.
+\item Uncertainty quantification for foundation depth models is surveyed in~\cite{landgraf2025uq}.
+\item Large-scale analysis shows failures are mostly global scale errors~\cite{jiang2026averages}.
+\end{itemize}
+
+\paragraph{Layered representations.}
+Multi-plane images and layered depth~\cite{zhou2018stereomag,tucker2020mpi,shih2020ldi} and lens-compression
+simulation~\cite{banerjee2025wide2long} move all layers together with the camera. Relocation moves one layer about its
+own contact (Sec.~\ref{sec:prelim}).
+
+\paragraph{Selective estimation.}
+METRIC-GS~\cite{yang2026metricgs} fuses instance size priors robustly and abstains in multi-view Gaussian splatting.
+It is the closest precedent for our fusion with abstention. Drag-based generative editing~\cite{pan2023draggan} is
+related in interaction, not in geometry.
+
+% ======================================================================
+\section{Mathematical Preliminaries}\label{sec:prelim}
+
+\paragraph{Assumptions.} A1 a stationary pinhole camera $K$; A2 a rigid object under pure translation; A3 the object
+rests at contact $\mathbf{c}$ (bottom centre of the mask's bounding box) and lands on a support at $\mathbf{q}$;
+A4 the object's depth extent is small relative to its depth; A5 the supports are locally planar.
+Write $\ptil=(u,v,1)^\top$ for homogeneous pixels and $y=\log s$.
+
+\paragraph{Apparent scale and identifiability.} Under A1--A4,
+\begin{equation}
+s = Z_c / Z_t,\label{eq:scale}
+\end{equation}
+where $Z_t$ is the depth at which the ray $K^{-1}\qtil$ meets the \emph{intended} support. If the ray meets the
+supports $\mathcal{H}(\mathbf{q})$ (an occluder top, a table, the floor), then
+$s\in\{Z_c/Z_t^{(h)} : h\in\mathcal{H}(\mathbf{q})\}$. Scale is therefore identifiable from $(I,M,\mathbf{q})$ if and
+only if $|\mathcal{H}(\mathbf{q})|=1$ or the user's intent selects $h$. Eq.~\eqref{eq:scale} is invariant to $K$ and
+to any global rescaling of depth.
+
+\begin{proposition}[Inverse depth is affine on a plane]
+For a plane $\mathbf{n}^\top X=d$ and $X=Z K^{-1}\ptil$, $1/Z(\mathbf{p})=\blam^\top\ptil$ with $\blam=K^{-\top}\mathbf{n}/d$.
+\end{proposition}
+
+\begin{proposition}[Scale needs only the vanishing line]
+If $\mathbf{c}$ and $\mathbf{q}$ lie on one plane, then
+\begin{equation}
+s=\frac{\blam^\top\qtil}{\blam^\top\ctil},\label{eq:line}
+\end{equation}
+which is invariant to rescaling $\blam$. $\blam^\top\ptil=0$ is the plane's vanishing line, so $s$ is the ratio of
+the distances of $\mathbf{q}$ and $\mathbf{c}$ to that line (both must lie below it).
+\end{proposition}
+
+\begin{corollary}[Horizon rule]
+For a level camera and a horizontal ground, $\blam\propto(0,1,-v_h)$ and \eqref{eq:line} becomes
+$s=(v_q-v_h)/(v_c-v_h)$~\cite{hoiem2008perspective}. Under roll or pitch, the distance to the tilted line is the
+correct generalisation.
+\end{corollary}
+
+A plane fitted to predicted depth and a horizon from calibrated gravity are thus two estimators of one line, up to
+scale. They can be fused in line space with their covariances. With $\Sigma_\lambda$ the covariance of the fit, the
+delta method gives
+\begin{equation}
+\operatorname{Var}(\log s)\approx \mathbf{g}^\top\Sigma_\lambda\mathbf{g},\qquad
+\mathbf{g}=\frac{\qtil}{\blam^\top\qtil}-\frac{\ctil}{\blam^\top\ctil}.\label{eq:delta}
+\end{equation}
+The approximation degrades as either point approaches the vanishing line.
+
+\begin{proposition}[Power-law depth distortion]\label{prop:power}
+If $\hat Z=e^{c}Z^{\beta}$, then $\log(\hat Z_c/\hat Z_t)=\beta\log(Z_c/Z_t)$ exactly, whatever $c$ is. A global
+scale error cancels in the ratio; a contrast error ($\beta\neq1$) does not.
+\end{proposition}
+
+\begin{proposition}[Camera vs.\ object translation]
+A camera retreat $\Delta$ with focal ratio $k$ scales a layer at depth $Z$ by $kZ/(Z+\Delta)$ about the principal
+point. Moving one object from $Z_c$ to $Z_t$ scales its image by $Z_c/Z_t$ about its own contact. With $L$
+log-spaced layers on $[Z_{\min},Z_{\max}]$, snapping both contacts to layer centres changes $\log s$ by at most
+$\gamma=\ln(Z_{\max}/Z_{\min})/L$, and the bound is attained.
+\end{proposition}
+
+All five statements are checked numerically by unit tests in the released code (\texttt{test\_formulation\_v2.py}).
+
+% ======================================================================
+\section{Proposed Methodology}\label{sec:method}
+
+\subsection{Overall architecture}
+Fig.~\ref{fig:arch} shows the pipeline.
+\begin{itemize}
+\item Frozen networks give metric depth $\hat Z$ (Depth Anything V2 Small, outdoor metric
+  checkpoint~\cite{yang2024dav2}), the selection and contact $\mathbf{c}$, and gravity and focal length
+  (GeoCalib~\cite{veicht2024geocalib}).
+\item Geometric hypotheses about $y$ are generated per drop and fused by a reliability-aware estimator, which is the
+  only trained component.
+\item Joint segmentation--translation optimisation (Stage D), depth-layer reprojection (E8) and rendering (Stage E)
+  are proposed but not implemented or evaluated here. Our results use annotated masks.
+\end{itemize}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig1_architecture.pdf}
+\caption{Architecture. Solid boxes are implemented and evaluated; dashed boxes are proposed and not implemented. Only
+the fusion stage is trained.}\label{fig:arch}
+\end{figure}
+
+\subsection{Shared geometry}
+\begin{itemize}
+\item Depth is computed once per photo at the training resolution (long side 384\,px).
+\item The contact is the bottom centre of the mask's bounding box, as in~\cite{li2026physcale}.
+\item Depth samples are drawn from strips on both sides of the segment $\mathbf{c}\mathbf{q}$ and from patches around
+  both points, excluding the object.
+\item Planes $1/\hat Z=\blam^\top\ptil$ are found by sequential RANSAC: up to 3 planes, 200 trials, relative
+  threshold $0.06$.
+\item Each plane is refined by Cauchy-weighted IRLS. Its covariance $\Sigma_\lambda$ is converted to pixel units.
+\end{itemize}
+
+\subsection{Multi-hypothesis translation}
+Each hypothesis $j$ returns an observation $x_j$ of $y$, a raw variance and a surface label:
+\begin{itemize}
+\item \textbf{H1} (contact depth): $x=\log(\hat Z_c/\hat Z_q)$ from robust patch medians below each point, with
+  variance from the MAD.
+\item \textbf{H2$_k$} (support plane $k$): Eq.~\eqref{eq:line} if plane $k$ is the source plane, with variance from
+  Eq.~\eqref{eq:delta}. Otherwise the cross-surface ratio $\log(\hat Z_c\,\blam_k^\top\qtil)$. The source plane is
+  always continued to $\mathbf{q}$ (it may be hidden there); other planes must have inliers near $\mathbf{q}$.
+\end{itemize}
+
+\subsection{Perspective estimation}
+\begin{itemize}
+\item \textbf{H3} applies Eq.~\eqref{eq:line} to the ground line $\boldsymbol{\ell}_\infty=K^{-\top}(-\mathbf{u})$,
+  built from GeoCalib's roll, pitch and focal length. Its covariance is propagated from GeoCalib's reported
+  uncertainties.
+\item \textbf{H23} fuses the normalised source-plane line and the horizon line by information weighting, then applies
+  Eq.~\eqref{eq:line}.
+\item An optional \emph{gate}, fixed before evaluation, keeps H3/H23 only when the source plane's vanishing line lies
+  within $0.2H$ of the horizon and the source plane has inliers near $\mathbf{q}$. This condition approximates
+  ``both points on one horizontal surface''.
+\end{itemize}
+Fig.~\ref{fig:hyp} shows the hypotheses on a ReS photograph.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig2_hypotheses.pdf}
+\caption{Hypotheses for ReS move p38\_1 (chosen to show several planes; not representative). (a) Selection, contact,
+drop and GeoCalib horizon. (b) Predicted metric depth. The outdoor checkpoint used throughout, as in the baseline
+system, over-estimates depth indoors; ratios are unaffected by a global scale error (Prop.~\ref{prop:power}).
+(c) RANSAC support planes.}\label{fig:hyp}
+\end{figure}
+
+\subsection{Uncertainty modelling}\label{sec:compression}
+Before modelling reliability we asked what the dominant error is. On 162 ReS moves with $x$ the depth-ratio
+hypothesis (Fig.~\ref{fig:comp}):
+\begin{itemize}
+\item \emph{Correlated errors accumulating along long drags} would make $|x-y|$ grow with drag length. It does not:
+  Spearman $0.05$, CI $[-0.15, 0.25]$.
+\item \emph{Compression} predicts $x\approx\beta y$ with $\beta<1$, and is supported: $\beta=0.42$, CI $[0.24, 0.56]$.
+  Prop.~\ref{prop:power} gives one mechanism, a power-law contrast distortion.
+\end{itemize}
+Each hypothesis type is modelled as $x_j=\beta_j y+b_j+\eta_j$ with
+$\eta_j\sim\mathcal{N}(0,\exp(\mathbf{w}_j^\top\boldsymbol{\phi}_j))$. The features $\boldsymbol{\phi}_j$ are the log
+raw variance, drag geometry, object size, truncation, depth-edge strength, plane inlier fraction, residual and
+vanishing-line margins. They never include $x_j$ itself. The model is fitted by alternating weighted least squares
+and Newton steps on the Gaussian negative log-likelihood. With several planes, training uses the plane nearest the
+label (a hard EM step).
+
+Three gain options are compared:
+\begin{itemize}
+\item full inversion, estimating $\beta_j$;
+\item gain shrunk towards 1, $\beta_j\sim\mathcal{N}(1,0.25^2)$;
+\item gain fixed at 1, learning only $b_j$ and $\mathbf{w}_j$.
+\end{itemize}
+A heteroscedastic prior $y\sim\mathcal{N}(m_0(\boldsymbol\psi),\tau^2(\boldsymbol\psi))$ uses drag geometry only.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.48\linewidth]{fig3_compression.pdf}
+\caption{Depth-ratio hypothesis against the annotated log scale (162 ReS moves). The regression slope of $x$ on $y$
+is far below 1: predicted depth contrast is compressed.}\label{fig:comp}
+\end{figure}
+
+\subsection{Adaptive hypothesis fusion}
+Each observation implies $y\sim\mathcal{N}((x_j-b_j)/\beta_j,\ \sigma_j^2/\beta_j^2)$.
+\begin{enumerate}
+\item Observations are grouped greedily, in order of precision, into \emph{compatibility clusters}: a member must lie
+  within $z=2$ joint standard deviations of the cluster.
+\item Within a cluster, the observations and the prior are combined as a Gaussian product with its predictive
+  evidence.
+\item Across clusters, a mixture treats observations outside the cluster as outliers (weight $0.1$ times the
+  prior-predictive density).
+\end{enumerate}
+The most probable cluster gives $\hat y$ and its posterior sd. The other clusters are returned as alternatives:
+incompatible surfaces are never averaged.
+
+\paragraph{Calibration.} An interval $\hat y\pm\hat q\,\hat\sigma$ is produced by normalised split-conformal
+calibration~\cite{landgraf2025uq} on out-of-fold residuals. Here $\hat\sigma$ comes from a second-stage
+heteroscedastic model of the residual.
+
+\subsection{Joint optimisation, rendering and compositing}
+\begin{itemize}
+\item The joint energy over candidate masks and scales (Stage D) and depth-aware rendering (Stage E) are part of the
+  proposed architecture. They are not implemented in this study and none of our results depend on them.
+\item The existing baseline system renders by contact-anchored similarity $\mathbf{p}'=\mathbf{q}+s(\mathbf{p}-\mathbf{c})$
+  with LaMa inpainting.
+\item For a planar cutout, a point at relative depth $\varepsilon$ has an exact scale error of
+  $s(s-1)\varepsilon^2/(1+s\varepsilon)$ beyond first order, which grows with large enlargements.
+\end{itemize}
+
+% ======================================================================
+\section{Training and Optimisation}
+\begin{itemize}
+\item The networks are frozen; only the reliability, prior and calibration models are fitted.
+\item Inside each outer training split, nested leave-one-fold-out cross-validation chooses among six pre-registered
+  configurations (Table~\ref{tab:cands}) by mean absolute log error.
+\item The deployed model repeats this selection on all 162 moves. It chose configuration c3 (0.2414 vs 0.2415 for c1)
+  and is stored as a 10\,KB JSON file. It has no held-out accuracy of its own: accuracy is quoted from the
+  cross-validated evaluation only.
+\end{itemize}
+
+\begin{table}[t]\centering\small
+\caption{Pre-registered candidate set for E12 (nested selection).}\label{tab:cands}
+\begin{tabular}{lll}
+\toprule
+ID & Cues & Gain \\
+\midrule
+c1 & H1, H2 & fixed at 1 \\
+c2 & H1, H2, H3, H23 & fixed at 1 \\
+c3 & H1, H2, H3, H23, gated & fixed at 1 \\
+c4 & H1, H2, H3, H23 & full inversion \\
+c5 (= E10) & H1, H2, H3, H23, gated & shrunk, $\mathcal{N}(1,0.25^2)$ \\
+c6 & H1 & full inversion \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================================================================
+\section{Experimental Setup}\label{sec:setup}
+
+\paragraph{Data.} ReS~\cite{wang2024res}: 100 real photograph pairs and 162 directed moves.
+\begin{itemize}
+\item The label is $y=\log(w_t/w_s)$. The target width $w_t$ is that of the destination's full (amodal) extent where
+  annotated, otherwise its visible extent. This matches the released baseline benchmark, which we verified on all
+  162 moves.
+\item Annotated source masks are used throughout.
+\item The drop $\mathbf{q}$ is the bottom centre of the annotated destination extent. This is the benchmark's
+  simulated user input; the destination is used for nothing else at inference.
+\end{itemize}
+
+\paragraph{Pre-registration.} The protocol (primary metric, primary and secondary comparisons, arms, candidate set,
+strata) was committed before the first evaluation run. ReS had been used during development (error analysis, design,
+smoke runs), so all ReS results are \emph{development-set} evidence. A post hoc calibration analysis was registered as
+an amendment before it was run.
+
+\paragraph{Cross-validation and protocols.}
+\begin{itemize}
+\item Five pair-grouped folds, with fold $=(\text{pair}-1)\bmod 5$.
+\item Protocol A (automatic) and protocol B (foreground intent known; the 58 moves with growth $>1.1$) are reported
+  separately.
+\end{itemize}
+
+\paragraph{Arms.}
+\begin{itemize}
+\item E0 fixed size; E1 raw depth ratio; E2 fitted depth-only model; E3 depth + drag calibration (E0--E3 are the
+  released baseline-system predictions).
+\item E4 source support plane; E5 foreground-conditioned solver (protocol B); E6 statistical prior; E7 horizon (H3);
+  E9 equal-weight mean of raw hypotheses.
+\item E10 adaptive fusion with the a priori configuration c5; E12 nested-CV-selected V2.
+\item E8 (depth-layer reprojection) and E11 (joint segmentation) were not run.
+\end{itemize}
+
+% ======================================================================
+\section{Evaluation Metrics}
+With $e=\hat y-y$ and $\mathrm{APE}=100|e^{e}-1|$ we report:
+\begin{itemize}
+\item mean $|e|$, which is the primary metric;
+\item MAPE and MdAPE;
+\item hit rates $\Pr(\mathrm{APE}\le5,10,20)$;
+\item direction accuracy on moves with $|y|\ge\log1.05$;
+\item for probabilistic arms: interval coverage, Gaussian NLL and the risk--coverage curve with its area (AURC), with
+  moves ordered by predicted sd;
+\item CPU latency of the per-drop path.
+\end{itemize}
+Confidence intervals come from a pair-cluster bootstrap (10,000 resamples, seed 0). Secondary comparisons are
+Holm-adjusted. Segmentation IoU, contact error, 3D translation error and image-quality metrics are not applicable with
+annotated masks and no measured geometry.
+
+% ======================================================================
+\section{Quantitative Results}
+
+\begin{table}[t]\centering\small
+\caption{Protocol A, 162 ReS moves, annotated masks. Best values in bold.}\label{tab:main}
+\begin{tabular}{lccccccc}
+\toprule
+Arm & mean $|e|$ & MAPE & MdAPE & $\le$5\% & $\le$10\% & $\le$20\% & Dir. \\
+\midrule
+E0 fixed & 0.336 & 41.1 & 26.6 & 0.10 & 0.19 & 0.42 & 0.00 \\
+E1 raw depth ratio & 0.271 & 31.8 & 17.0 & 0.13 & 0.32 & 0.56 & 0.73 \\
+E2 fitted depth & 0.262 & 31.0 & \textbf{14.7} & \textbf{0.21} & \textbf{0.40} & 0.57 & 0.73 \\
+E3 depth + drag & 0.265 & 30.5 & 16.1 & 0.19 & 0.33 & 0.57 & 0.75 \\
+E4 support plane & 0.287 & 31.0 & 18.3 & 0.10 & 0.28 & 0.55 & 0.73 \\
+E6 training mean & 0.332 & 38.0 & 25.7 & 0.10 & 0.18 & 0.40 & 0.55 \\
+E7 horizon & 0.349 & 47.6 & 17.8 & 0.15 & 0.30 & 0.52 & 0.73 \\
+E9 equal weight & 0.267 & 29.6 & 16.8 & 0.15 & 0.33 & 0.57 & \textbf{0.78} \\
+E10 adaptive (a priori) & 0.293 & 31.7 & 21.1 & 0.14 & 0.25 & 0.48 & \textbf{0.78} \\
+E12 V2 (nested CV) & \textbf{0.243} & \textbf{26.8} & 16.3 & 0.20 & 0.35 & \textbf{0.59} & \textbf{0.78} \\
+E8, E11 & \multicolumn{7}{c}{not run (not implemented)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:main} and Fig.~\ref{fig:abl} summarise protocol A.
+\begin{itemize}
+\item E12 has the lowest mean log error and MAPE.
+\item E2 has the best median APE and hit rates. E12's advantage therefore comes from fewer large errors, not from more
+  accurate typical moves.
+\item Nested selection chose c1 in three folds and c3 in two. No inversion configuration was ever selected.
+\end{itemize}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.6\linewidth]{fig4_ablation.pdf}
+\caption{Mean absolute log-scale error with pair-bootstrap 95\,\% CIs.}\label{fig:abl}
+\end{figure}
+
+% ======================================================================
+\section{Comparative Analysis}
+\begin{itemize}
+\item Against single cues, fusion helps only when the gain stays at 1: E9 and E12 beat E1, E4 and E7.
+\item The horizon rule alone (E7) has a competitive median (17.8\,\%) but a heavy tail (MAPE 47.6\,\%). Most ReS
+  objects rest on furniture, where the ground-plane assumption fails.
+\item The support plane alone (E4) is worse than raw depth.
+\end{itemize}
+
+\paragraph{Protocol B.} On the 58 foreground moves (Table~\ref{tab:b}), the released foreground-conditioned solver
+(E5) and the constant growth prior (E6) beat every automatic arm. The prior beats E12 significantly: difference
+$+0.068$, CI $[+0.005,+0.126]$. Knowing the user's intent is worth more than any geometric cue we tested.
+
+\begin{table}[t]\centering\small
+\caption{Protocol B (foreground intent given), 58 moves with growth $>1.1$.}\label{tab:b}
+\begin{tabular}{lccc}
+\toprule
+Arm & mean $|e|$ & MdAPE & $\le$10\% \\
+\midrule
+E0 fixed & 0.357 & 25.5 & 0.00 \\
+E1 raw depth ratio & 0.270 & 16.1 & 0.28 \\
+E2 fitted depth & 0.259 & 14.6 & 0.34 \\
+E3 depth + drag & 0.274 & 15.2 & 0.24 \\
+E5 foreground-conditioned & \textbf{0.195} & 10.8 & 0.48 \\
+E6 growth prior & 0.196 & \textbf{9.6} & \textbf{0.52} \\
+E10 (automatic) & 0.330 & 26.5 & 0.19 \\
+E12 (automatic) & 0.264 & 15.9 & 0.29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ======================================================================
+\section{Ablation Studies}
+Fig.~\ref{fig:strata} breaks the error down by stratum.
+\begin{itemize}
+\item E12's gains concentrate on moves away from the camera (0.258 vs.\ 0.311 for E2) and on moves with multiple
+  support surfaces (0.280 vs.\ 0.320). This is where plane hypotheses and surface clustering are meant to help.
+\item On moves towards the camera and moderate enlargements, E2 is slightly better.
+\item On constant-depth moves, fixed size is best (0.034).
+\item Every automatic arm fails on large enlargements ($>1.5\times$, $n=13$): mean $|e|$ is between 0.51 and 0.57.
+\end{itemize}
+These strata are descriptive and have small $n$.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.8\linewidth]{fig5_strata.pdf}
+\caption{Mean absolute log error by stratum (descriptive).}\label{fig:strata}
+\end{figure}
+
+% ======================================================================
+\section{Statistical Significance}
+
+\begin{table}[t]\centering\small
+\caption{Pre-registered comparisons: difference in mean $|e|$, with pair-bootstrap 95\,\% CI.}\label{tab:sig}
+\begin{tabular}{llccc}
+\toprule
+ & Comparison & $\Delta$ & 95\,\% CI & $p$ (Holm) \\
+\midrule
+Primary & E12 $-$ E2 & $-0.019$ & $[-0.044, +0.005]$ & 0.125 \\
+Secondary & E10 $-$ E9 & $+0.026$ & $[-0.003, +0.055]$ & 0.080 \\
+ & E12 $-$ E1 & $-0.028$ & $[-0.052, -0.005]$ & 0.058 \\
+ & E12 $-$ E3 & $-0.023$ & $[-0.046, -0.001]$ & 0.078 \\
+ & E7 $-$ E1 & $+0.078$ & $[+0.009, +0.161]$ & 0.067 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item The primary hypothesis is not supported (Table~\ref{tab:sig}).
+\item After Holm correction, no secondary comparison is significant. The unadjusted intervals place E12 ahead of E1
+  and E3, and E7 behind E1.
+\item \emph{Seed robustness.} Re-running the whole protocol under four other RANSAC seed schemes gives E12 errors of
+  0.246--0.256 (Fig.~\ref{fig:seeds}). The registered seed was the most favourable of the five, and the primary
+  result is non-significant under every seed. The per-move sd across seeds has median 0.012, but 22 moves exceed 0.05.
+\end{itemize}
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.5\linewidth]{fig7_seeds.pdf}
+\caption{Primary comparison under five RANSAC seed schemes.}\label{fig:seeds}
+\end{figure}
+
+\paragraph{Uncertainty.}
+\begin{itemize}
+\item The raw posterior intervals under-cover: nominal 80\,\% and 95\,\% intervals cover 57\,\% and 72\,\% of moves.
+\item Conformal calibration restores 77\,\% and 88\,\% (Fig.~\ref{fig:cal}a). Honest 95\,\% intervals span a factor
+  of about four.
+\item The predicted sd barely ranks errors (Spearman 0.05), so the risk--coverage curve is flat and abstention brings
+  no gain (Fig.~\ref{fig:cal}b).
+\end{itemize}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig6_calibration.pdf}
+\caption{(a) Interval coverage before and after calibration. (b) Risk--coverage; the oracle orders moves by true
+error.}\label{fig:cal}
+\end{figure}
+
+% ======================================================================
+\section{Qualitative Results}
+Fig.~\ref{fig:qual} shows the three lowest-error moves with a scale change above 20\,\% and the three highest-error
+moves, selected by a fixed rule in code. Two failures are pot pairs where the source object is truncated by the image
+border, which breaks the contact assumption (A3). The third involves a drop onto a different, much nearer surface
+than the depth cues suggest.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{fig8_qualitative.pdf}
+\caption{Lowest-error (top) and highest-error (bottom) moves for E12. Left of each pair: the source with its selection
+box. Right: the destination photo, with the annotated full extent (white dashed), the E12 box at $\mathbf{q}$
+(orange) and the E2 box (gray). Titles give the annotated scale, E12 and E2.}\label{fig:qual}
+\end{figure}
+
+% ======================================================================
+\section{Computational Complexity}
+\begin{itemize}
+\item Per photo: one forward pass each of the depth, segmentation-encoder and calibration networks. All three are
+  cached by image content.
+\item Per click: one segmentation decoder pass.
+\item Per drop: patch medians for H1, RANSAC and IRLS for H2 (O($RN$) with $R=200$ trials and a few hundred
+  samples), $3\times3$ line algebra for H3/H23, and fusion over at most six hypotheses.
+\end{itemize}
+The per-drop path contains no network.
+
+% ======================================================================
+\section{On-Device Performance}\label{sec:device}
+\textbf{All timings were measured on a cloud Linux x86\_64 CPU. No Apple Silicon measurement was made}; a benchmark
+script for the target laptop is released.
+\begin{itemize}
+\item Warm network costs per new photo: depth 0.38\,s, segmentation encoder 0.75\,s, GeoCalib 0.71\,s.
+\item Per click: decoder 0.046\,s. Reopening a cached photo takes 7\,ms.
+\item The drag preview takes \textbf{6.4\,ms (median) / 7.6\,ms (p95)} over 60 drops, well within an interactive
+  frame budget. Peak memory is 1.6\,GiB.
+\end{itemize}
+
+\paragraph{Quantisation.} Dynamic int8 quantisation of the depth network's matrix multiplications shrinks it from
+94.4 to 34.0\,MiB. It increases E12's error by $+0.015$, CI $[-0.000,+0.034]$, mostly through RANSAC flips on a few
+moves, so fp32 remains the default. The segmentation encoder converts to Core ML: 13.5\,MiB at fp16, 6.9\,MiB with
+8-bit weights. Its accuracy and latency on the target hardware remain to be measured.
+
+% ======================================================================
+\section{Discussion}
+\begin{itemize}
+\item The formulation's main practical consequence was confirmed: plane and horizon cues estimate one line. Fusing
+  them is only useful when both describe the same surface, and on furniture-heavy ReS the gate rarely holds.
+\item The compression analysis explains why depth-based scaling under-enlarges. It also explains why correcting the
+  compression did not help: dividing by $\beta\approx0.42$ amplifies the noise of every observation, and at this
+  sample size the prior cannot pay for it.
+\item What helped is modest: fusing hypotheses with gain fixed at 1 and per-type offsets and variances, while keeping
+  incompatible surfaces apart. The gain shows up where several surfaces compete. It does not reach significance
+  against a well-fitted depth-only model, and it is sensitive to RANSAC randomness.
+\item Uncertainty is the clearest negative. Errors are dominated by a compression shared by all cues, which no
+  per-move feature we computed can see. An independent signal would be needed: a second depth model, a learned
+  failure detector or measured geometry.
+\end{itemize}
+
+% ======================================================================
+\section{Limitations and Failure Cases}
+\begin{itemize}
+\item ReS is small (162 moves, 13 large enlargements) and was used during development. A power analysis from the
+  observed paired differences (sd 0.143, design effect 1.43) requires about 570 moves to detect $\Delta=0.02$ and about
+  2,300 to detect $\Delta=0.01$. A controlled capture protocol is designed but not yet executed.
+\item Annotated masks are used throughout. A click at an interior point selected only part of the object on one test
+  photo (IoU 0.49), so joint segmentation remains necessary.
+\item GeoCalib is not deterministic between runs, and RANSAC is not stable across seeds.
+\item The outdoor depth checkpoint is used on indoor scenes.
+\item Failure cases: truncated sources, drops onto a nearer surface than the depth cues indicate, and large
+  enlargements.
+\item No 3D translation, rendering quality or user study is evaluated. No Apple Silicon measurement exists.
+\end{itemize}
+
+% ======================================================================
+\section{Conclusion and Future Work}
+We formulated drop-based apparent-scale inference, identified depth-contrast compression as its dominant error on
+real photographs, and evaluated a reliability-aware multi-hypothesis estimator under a pre-registered protocol. The
+estimator gives the lowest mean error among automatic methods but does not significantly beat a fitted depth-only
+model. Its uncertainty does not rank errors, and large enlargements remain unsolved. Future work:
+\begin{enumerate}
+\item confirm or refute these results on a powered, measured dataset with the frozen analysis plan;
+\item replace RANSAC with deterministic plane extraction;
+\item add an independent depth or failure signal for calibration;
+\item implement and evaluate joint segmentation and depth-aware rendering;
+\item measure on the target laptop.
+\end{enumerate}
+
+\paragraph{Reproducibility.} The repository contains every script, configuration, seed, per-move prediction file,
+the pre-registration with its amendment history, and the commands to regenerate every table and figure
+(Appendix~\ref{app:repro}).
+
+\appendix
+\section{Reproduction}\label{app:repro}
+\small
+\begin{verbatim}
+R=experiments/v2/results; C=/path/v2-cache; export PYTHONPATH=.
+python experiments/v2/prepare_depth.py DATA $C
+python experiments/v2/calibrate.py DATA $C $R/geocalib_res.json
+python experiments/v2/extract.py DATA $C $R/hypotheses_res_h3.json \
+    --horizons $R/geocalib_res.json
+python experiments/v2/phase5.py $R/hypotheses_res_h3.json $R/phase5 \
+    --cache $C
+python experiments/v2/calibrate_uncertainty.py $R/hypotheses_res_h3.json \
+    $R/phase5/selection.json $R/phase5_calibration
+python paper/v2/figures/make_figures.py --data DATA --cache $C
+\end{verbatim}
+
+\normalsize
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\end{document}

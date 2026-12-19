@@ -2,7 +2,40 @@
 
 Move an object toward or away from the camera in a single photograph. Drag from the object to the point where its base should land. The editor estimates depth at both positions, adjusts the object’s size, fills the space it vacated and saves the composite. Inference runs locally after the initial model download.
 
-[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Research paper](paper/journal/manuscript.pdf) · [Experiments and results](paper/journal/README.md) · [All studies](paper/README.md)
+[Run on Apple Silicon](#run-on-an-m4-pro-macbook) · [Run on Linux](#run-the-studio) · [Research paper](paper/journal/manuscript.pdf) · [Experiments and results](paper/journal/README.md) · [All studies](paper/README.md) · [V2 research build](#v2-research-build-december-2026)
+
+## V2 research build (December 2026)
+
+V2 studies whether an object's new size can be inferred automatically from a drag by combining monocular depth, support planes, the horizon and calibrated uncertainty. It runs on a CPU. Earlier versions below are kept unchanged.
+
+- **Manuscript:** [PDF](paper/v2/manuscript.pdf) · [Word](paper/v2/manuscript.docx) · [LaTeX source](paper/v2/manuscript.tex) · [Overleaf ZIP](downloads/Object-Relocation-V2-Overleaf.zip) · [figures](paper/v2/figures/)
+- **Documents:** [index](docs/v2/README.md) · [pre-registration](docs/v2/PREREGISTRATION.md) · [results](docs/v2/PHASE5_RESULTS.md) · [on-device](docs/v2/PHASE6_ONDEVICE.md) · [progress](docs/v2/PROGRESS.md)
+- **Code:** `geometry/` (support planes, horizon), `translation_v2/` (hypotheses, reliability, fusion, calibration), `ondevice/` (cached pipeline and benchmark), `experiments/v2/` (extraction and evaluation)
+
+The results below are measured on the 162 ReS moves with pair-grouped 5-fold cross-validation and 95 % pair-cluster bootstrap intervals.
+
+| Finding | Result |
+|---|---|
+| Fused estimator E12 vs depth ratio E2 (primary, pre-registered) | −0.019 [−0.044, +0.005] mean \|Δlog s\|, not significant |
+| Best automatic arm (E12) | 0.243 mean \|Δlog s\|; 0.243–0.256 across RANSAC seeds |
+| Large enlargements (n = 13) | every automatic arm 0.51–0.57: unsolved |
+| Coverage of the 80 % interval after conformal calibration | 0.77 (0.57 before) |
+| Abstention from predicted uncertainty | uninformative (Spearman ρ ≈ 0.05) |
+| Drag preview, Linux x86-64 CPU | 6.4 ms p50, 7.6 ms p95 |
+
+No Apple Silicon numbers exist yet. To measure them on an M4 Pro:
+
+```bash
+bash mac-studio.sh setup
+```
+
+```bash
+bash mac-studio.sh setup-v2
+```
+
+```bash
+bash mac-studio.sh benchmark-v2
+```
 
 ## Current manuscript
 
