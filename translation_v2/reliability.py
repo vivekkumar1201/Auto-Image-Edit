@@ -44,7 +44,7 @@ class HeteroLinear:
         w[0] = np.log(np.var(y) + 1e-6)
         for _ in range(self.iters):
             inv = np.exp(-np.clip(p @ w, self.min_log_var, 20))
-            a = x.T @ (x * inv[:, None]) + self.ridge_theta * np.eye(x.shape[1])
+            a = x.T @ (x * inv[:, None]) + np.diag(np.broadcast_to(self.ridge_theta, (x.shape[1],)))
             theta = np.linalg.solve(a, x.T @ (y * inv))
             r2 = (y - x @ theta) ** 2
             for _ in range(3):  # Newton on 0.5 * sum(p.w + r2 exp(-p.w)) + 0.5*ridge*|w[1:]|^2

@@ -2,7 +2,8 @@
 
 Inference inputs: cached depth, source mask, drop q = bottom centre of the destination's full extent (the
 benchmark's simulated drop, as experiments/scale/evaluate.py). The label y (annotated width ratio) is stored in a
-separate field and is not passed to the hypothesis generator.
+separate field and is not passed to the hypothesis generator. Target width = full (amodal) extent where annotated,
+as in experiments/scale/evaluate.py (fixed 2026-12-19; Phase 4 smoke runs used the visible width).
 """
 import argparse, json, math, sys, zlib
 from dataclasses import asdict
@@ -30,8 +31,8 @@ def main(root, cache, out, horizons=None):
         hyps, ctx = generate(depth, mask, q, rng=rng, horizon=hz)
         records.append(dict(case=name, pair=name.split("_")[0], fold=fold(name), amodal=amodal,
                             hypotheses=[asdict(h) for h in hyps], context=ctx,
-                            label=dict(y=math.log(width(truth) / width(mask)), source_width=width(mask),
-                                       target_width=width(truth))))
+                            label=dict(y=math.log(width(extent) / width(mask)), source_width=width(mask),
+                                       target_width=width(extent), visible_target_width=width(truth))))
     out.write_text(json.dumps(records, indent=0, default=float))
     n2 = [sum(h["name"] == "H2" for h in r["hypotheses"]) for r in records]
     print(f"{len(records)} moves; H1 present {sum(any(h['name']=='H1' for h in r['hypotheses']) for r in records)}; "

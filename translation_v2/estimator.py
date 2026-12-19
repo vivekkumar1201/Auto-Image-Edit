@@ -29,6 +29,16 @@ class Config:
     outlier: float = 0.1
     p_min: float = 0.0               # abstention threshold (0 = never abstain); swept for risk-coverage
     flat_prior_var: float = 25.0     # used when use_prior is False
+    gain_prior_sd: float | None = None  # with calibrate_gain: MAP beta under N(1, sd^2) (shrunk gain)
+    gate_h3: bool = False            # keep H3/H23 only on one horizontal surface (PREREGISTRATION.md)
+    gate_dev: float = 0.05
+    gate_support: int = 6
+
+
+def gated(h, cfg):
+    if not cfg.gate_h3 or h.name not in ("H3", "H23"):
+        return True
+    return h.features.get("horizon_dev", np.inf) < cfg.gate_dev and h.features.get("src_support_q", 0) >= cfg.gate_support
 
 
 def phi(h, ctx, heteroscedastic=True):
@@ -57,7 +67,7 @@ class Estimator:
         for t in cfg.types:
             rows = []
             for hyps, ctx, y in records:
-                cand = [h for h in hyps if h.name == t]
+                cand = [h for h in hyps if h.name == t and gated(h, cfg)]
                 if not cand:
                     continue
                 # Several planes per move: train on the one that matches the annotated outcome (hard EM step).
@@ -66,7 +76,11 @@ class Estimator:
             if len(rows) < 15:
                 continue
             y_, x_, p_ = (np.array(v) for v in zip(*rows))
-            if cfg.calibrate_gain:   # x = beta*y + b + eta
+            if cfg.calibrate_gain and cfg.gain_prior_sd:   # x - y = (beta-1)*y + b, (beta-1) ~ N(0, sd^2)
+                model = HeteroLinear(ridge_theta=np.array([cfg.gain_prior_sd ** -2, 1e-3])).fit(
+                    np.column_stack((y_, np.ones_like(y_))), x_ - y_, p_)
+                model.theta = model.theta + np.array([1.0, 0.0])
+            elif cfg.calibrate_gain:   # x = beta*y + b + eta
                 model = HeteroLinear().fit(np.column_stack((y_, np.ones_like(y_))), x_, p_)
             else:                    # x - y = b + eta  (gain fixed at 1)
                 model = HeteroLinear().fit(np.ones((len(y_), 1)), x_ - y_, p_)
@@ -77,6 +91,8 @@ class Estimator:
         cfg = self.config
         out = []
         for h in hyps:
+            if not gated(h, cfg):
+                continue
             m = self.models.get(h.name)
             if m is None:
                 continue

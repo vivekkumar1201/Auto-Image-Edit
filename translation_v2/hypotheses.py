@@ -142,9 +142,18 @@ def generate(depth, mask, q, rng=None, horizon=None, near=1.5):
         lam_h, cov_h = horizon
         r = line_scale(lam_h, cov_h, c, q)
         if r is not None:
+            # Gate features (FORMULATION section 4; pre-registered in docs/v2/PREREGISTRATION.md): the horizon rule
+            # holds when c and q lie on one horizontal surface. horizon_dev = |row of the source plane's vanishing
+            # line - row of the horizon| at the centre column / image height (inf without a source plane);
+            # src_support_q = source-plane inliers near q.
+            def _row(lam):
+                return -(lam[0] * w / 2 + lam[2]) / lam[1] if abs(lam[1]) > 1e-12 else np.inf
+            dev = abs(_row(src.lam) - _row(lam_h)) / h if src is not None else np.inf
             out.append(Hypothesis("H3", r[0], r[1] + 1e-6, "ground",
                                   dict(log_raw_var=float(np.log(r[1] + 1e-12)),
-                                       margin_q=margin(lam_h, q) / max(h, w), margin_c=margin(lam_h, c) / max(h, w))))
+                                       margin_q=margin(lam_h, q) / max(h, w), margin_c=margin(lam_h, c) / max(h, w),
+                                       horizon_dev=float(min(dev, 1e3)),
+                                       src_support_q=float(near_count(src, q)) if src is not None else 0.0)))
             if src is not None:
                 a, b = normalise(src.lam, src.cov, c), normalise(lam_h, cov_h, c)
                 if a and b:

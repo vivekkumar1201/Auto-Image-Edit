@@ -1,5 +1,10 @@
 # Phase 4: implementation status
 
+> **Superseded numbers (2026-12-19).** Every smoke number in this file used a wrong label for 23 of the 38
+> occluded-destination moves: the visible destination width instead of the full (amodal) extent that V1 uses. The
+> label is fixed in `extract.py` and now matches the released `moves.csv` exactly. The tables below are kept for
+> the record and must not be cited. The corrected evaluation is in `docs/v2/PHASE5_RESULTS.md`.
+
 All numbers here come from a **smoke run**. It checks that the harness works and that nothing leaks.
 They are not the Phase 5 results: the configurations were not pre-registered, and only the annotated masks are used.
 

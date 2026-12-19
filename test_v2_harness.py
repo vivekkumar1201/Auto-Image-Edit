@@ -31,11 +31,11 @@ def test_folds_split_by_pair():
     assert all(len(f) == 1 for f in by_pair.values())
 
 
-def test_raw_baseline_matches_released_symmetric():
+def test_baselines_match_released_errors():
     rows = ev.run(RECORDS, configs={})
     s = {x["method"]: x for x in ev.summary(rows)}
-    assert abs(s["E1_raw_depth"]["mean_abs_log"] - 0.2883) < 5e-4
-    assert abs(s["E0_fixed"]["mean_abs_log"] - 0.3553) < 5e-4
+    assert abs(s["E1_raw_depth"]["mean_abs_log"] - 0.2707) < 5e-4
+    assert abs(s["E0_fixed"]["mean_abs_log"] - 0.3356) < 5e-4
 
 
 def test_shuffled_labels_remove_prior_skill():
@@ -56,3 +56,22 @@ def test_horizon_records():
     # H1/H2 unchanged by adding the horizon
     base = {r["case"]: [(h.name, round(h.x, 9)) for h in r["hyps"] if h.name in ("H1", "H2")] for r in RECORDS}
     assert all(base[r["case"]] == [(h.name, round(h.x, 9)) for h in r["hyps"] if h.name in ("H1", "H2")] for r in recs)
+
+
+def test_labels_equal_released_amodal_widths():
+    import csv, math
+    rel = {r["case"]: math.log(int(r["target_width"]) / int(r["true_source_width"]))
+           for r in csv.DictReader(open(ROOT / "experiments/scale/results/moves.csv"))
+           if r["mask"] == "annotation" and r["method"] == "fixed"}
+    assert all(abs(rel[r["case"]] - r["y"]) < 1e-12 for r in RECORDS)
+
+
+def test_phase5_holm_and_nested_selection_is_inner_only():
+    spec = importlib.util.spec_from_file_location("p5", ROOT / "experiments/v2/phase5.py")
+    p5 = importlib.util.module_from_spec(spec); spec.loader.exec_module(p5)
+    assert np.allclose(p5.holm(np.array([0.01, 0.04, 0.03, 0.5])), [0.04, 0.09, 0.09, 0.5])
+    # Selection for outer fold k must not change when fold-k labels are scrambled.
+    recs = p5.load(ROOT / "experiments/v2/results/hypotheses_res_h3.json")
+    train = [r for r in recs if r["fold"] != 0]
+    scrambled = [dict(r, y=-r["y"]) if r["fold"] == 0 else r for r in recs]
+    assert p5.select(train)[0] == p5.select([r for r in scrambled if r["fold"] != 0])[0]
