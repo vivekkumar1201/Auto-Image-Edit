@@ -13,7 +13,7 @@ These documents follow the eight phases of the V2 study, in order. Every number 
 | 5 | [DATASET_PROTOCOL.md](DATASET_PROTOCOL.md) | Design for a confirmatory dataset |
 | 6 | [PHASE6_ONDEVICE.md](PHASE6_ONDEVICE.md) | Cached pipeline, Linux CPU timings, int8 and Core ML study; Apple Silicon not yet measured |
 | 7 | [JOURNAL_FIT.md](JOURNAL_FIT.md) | Assessment against TIP, TMM, Pattern Recognition and CVIU |
-| 7 | [`paper/v2/`](../../paper/v2/README.md) | Manuscript sources, build script and figures |
+| 7 | [`paper/v2/`](../../paper/v2/README.md) | Manuscript V2.1 (IEEE format) sources, build script and figures; V2.0 in `paper/v2/archive/` |
 | 8 | [PROGRESS.md](PROGRESS.md) | Component status table |
 
 ## Reproduce
@@ -30,6 +30,14 @@ python experiments/v2/calibrate_uncertainty.py
 
 ```bash
 python experiments/v2/fit_artifact.py
+```
+
+```bash
+python experiments/v2/paper_tables.py
+```
+
+```bash
+python experiments/v2/model_params.py
 ```
 
 ```bash

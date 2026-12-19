@@ -89,3 +89,14 @@ def test_artifact_matches_refit_on_records():
     fresh = Estimator(p5.CANDIDATES[a["config_name"]]).fit([(r["hyps"], r["ctx"], r["y"]) for r in recs])
     for r in recs[:40]:
         assert abs(saved.predict(r["hyps"], r["ctx"]).log_scale - fresh.predict(r["hyps"], r["ctx"]).log_scale) < 1e-9
+
+
+def test_paper_tables_reproduce(tmp_path):
+    # Manuscript V2.1 tables (paired differences, magnitude sweep, subgroups, percentile cases) regenerate exactly
+    # from the committed per-move predictions.
+    import sys
+    sys.path.insert(0, str(ROOT / "experiments/v2"))
+    import paper_tables
+    paper_tables.main(ROOT / "experiments/v2/results/phase5/predictions.csv", tmp_path)
+    for name in ("paired.csv", "magnitude.csv", "subgroups.csv", "typical.json"):
+        assert (tmp_path / name).read_bytes() == (ROOT / "experiments/v2/results/paper_tables" / name).read_bytes(), name

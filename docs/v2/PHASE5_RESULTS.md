@@ -40,7 +40,7 @@ Values are the difference in mean |Δlog s|, with pair-cluster bootstrap 95 % CI
 | **Primary** | E12 − E2 | −0.019 | [−0.044, +0.005] | 0.125 |
 | Secondary | E10 − E9 | +0.026 | [−0.003, +0.055] | 0.080 |
 | Secondary | E12 − E1 | −0.028 | [−0.052, −0.005] | 0.058 |
-| Secondary | E12 − E3 | −0.023 | [−0.046, −0.001] | 0.078 |
+| Secondary | E12 − E3 | −0.022 | [−0.046, −0.001] | 0.078 |
 | Secondary | E7 − E1 | +0.078 | [+0.009, +0.161] | 0.067 |
 
 **The primary hypothesis is not supported.** E12 has the lowest mean log error, but its CI against the fitted depth
@@ -191,3 +191,5 @@ Re-running the whole Phase 5 protocol under four other plane-detection seed sche
 0.246, 0.249, 0.246 and 0.256, against 0.243 here. The primary comparison stays non-significant in every case.
 The Phase 5 seed was the most favourable of the five, so **E12's point estimate above is optimistic by about
 0.005–0.013**. Details are in `docs/v2/PHASE6_ONDEVICE.md` §5.
+
+**Correction (19 December 2026).** The E12 − E3 difference in `contrasts.csv` is −0.02246, which rounds to −0.022. This table and manuscript V2.0 printed −0.023. The interval and p-value were correct.
