@@ -141,3 +141,48 @@ It changes none of the point predictions and none of the §2 comparisons. Script
   References: oracle AURC (ordered by the true |e|) and random AURC (= mean |e|).
 * Comparison: U1 − U0 in AURC, with pair-cluster bootstrap 95 % CI (10,000 resamples, seed 0). It is descriptive;
   no correction for multiplicity.
+
+### Amendment 2 (2026-12-19): corrections after an external review. Post hoc, exploratory.
+
+An external review of commit `9669eda` reported three implementation defects. All three were reproduced here before
+this amendment was written:
+
+1. The H23 hypothesis lacked the two gate features, so the gate rejected all 142 H23 hypotheses. c3 and c5 never
+   used H23, although §3 and the manuscript say they do.
+2. Dropping an object on its own contact (q = c) changed its scale by more than 1 % in 139 of 162 moves (range
+   0.861–1.045). All raw hypotheses are exactly 0 there; the drift comes from the learned offsets and the prior mean.
+3. `Calibrator.fit` fitted the variance model (U1) and the conformal scores (U2) on the same residuals. This
+   voids the split-conformal guarantee claimed in Amendment 1.
+
+The review also showed, and this amendment confirms, that compression and residual variation explain similar shares
+of the raw H1 squared error: 47.6 % and 49.7 %, with mean bias 2.7 %. The wording "dominant error" is therefore
+withdrawn.
+
+**Corrections:**
+* **A2.1:** H23 receives the same `horizon_dev` and `src_support_q` as the H3 it is built from. The hypotheses are
+  re-extracted to `results/hypotheses_res_h3_a2.json`. The registered file is not changed. All other hypotheses
+  must be identical, and this is checked.
+* **A2.2, identity and continuity:**
+  * Let d = max(|Δu|/W, |Δv|/H) be the drag length. The prior mean and every per-type offset b_j are multiplied by
+    g(d) = min(1, d/d0), with d0 = 0.05.
+  * With all raw hypotheses at 0 for q = c, this gives ŷ = 0 exactly there, and ŷ → 0 continuously as d → 0.
+  * d0 was fixed before any amended result was computed, from inputs only: 2 of the 162 ReS drags are shorter
+    than 0.05, so ReS accuracy can change only through those 2 moves and through A2.1.
+* **A2.3, split calibration:**
+  * Within each outer training set, the inner out-of-fold residuals are split by image pair into two halves:
+    sorted pair ids, alternating.
+  * U1 is fitted on one half, and the conformal scores are computed on the other.
+  * The outer fold is never used.
+
+**Analysis.** Every analysis below is labelled post hoc. The registered results in `results/phase5/` remain the
+record.
+* The full §3 protocol is rerun with nested selection over c1–c6, under A2.1 alone, A2.2 alone, and both.
+* Reported for each variant:
+  * mean |e|;
+  * E12 − E2 with the pair-cluster bootstrap CI;
+  * E12(amended) − E12(registered);
+  * the configurations chosen;
+  * H23 counts: generated, passing the gate, and present in the selected models' observations.
+* The identity test (q = c on all 162 moves) and a one-pixel continuity test are run with the deployed estimator.
+* Amendment 1's coverage and width are reported under A2.3.
+* Script: `experiments/v2/amendment2.py`. Outputs: `results/amendment2/`.

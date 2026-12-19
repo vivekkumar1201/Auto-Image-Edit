@@ -33,6 +33,16 @@ class Config:
     gate_h3: bool = False            # keep H3/H23 only on one horizontal surface (PREREGISTRATION.md)
     gate_dev: float = 0.05
     gate_support: int = 6
+    identity_d0: float | None = None  # Amendment 2 (A2.2): scale prior mean and offsets by min(1, d/d0); None = off
+
+
+def drag_length(ctx):
+    """d = max(|du|/W, |dv|/H): 0 exactly when the object is dropped on its own contact."""
+    return max(abs(ctx["du"]), abs(ctx["dv"]))
+
+
+def continuity(ctx, cfg):
+    return 1.0 if cfg.identity_d0 is None else min(1.0, drag_length(ctx) / cfg.identity_d0)
 
 
 def gated(h, cfg):
@@ -103,6 +113,7 @@ class Estimator:
 
     def observations(self, hyps, ctx):
         cfg = self.config
+        g = continuity(ctx, cfg)
         out = []
         for h in hyps:
             if not gated(h, cfg):
@@ -117,14 +128,14 @@ class Estimator:
                     continue
             else:
                 beta, b = 1.0, float(m.theta[0])
-            out.append(Obs(h.name, h.x, float(beta), float(b), s2, h.surface))
+            out.append(Obs(h.name, h.x, float(beta), g * float(b), s2, h.surface))
         return out
 
     def predict(self, hyps, ctx, p_min=None):
         cfg = self.config
         if cfg.use_prior:
             d = prior_design(ctx)
-            prior = (float(self.prior.mean(d[None])[0]), float(self.prior.var(d[None, 1:])[0]))
+            prior = (continuity(ctx, cfg) * float(self.prior.mean(d[None])[0]), float(self.prior.var(d[None, 1:])[0]))
         else:
             prior = (0.0, cfg.flat_prior_var)
         return fuse(prior, self.observations(hyps, ctx), z=cfg.z, outlier=cfg.outlier,

@@ -25,11 +25,19 @@ class Calibrator:
     def __init__(self, ridge_w=1.0):
         self.ridge_w = ridge_w
 
-    def fit(self, feats, resid):
+    def fit(self, feats, resid, groups=None):
+        """groups (Amendment 2, A2.3): image-pair ids. When given, U1 is fitted on one half of the pairs (sorted ids,
+        alternating) and the conformal scores come from the other half, as split conformal requires. Without
+        groups both use all residuals (the Amendment 1 procedure, kept for reproducing the registered results)."""
         feats, resid = np.asarray(feats, float), np.asarray(resid, float)
-        self.model = HeteroLinear(ridge_w=self.ridge_w).fit(np.zeros((len(resid), 1)), resid, feats)
-        sig = self.sd(feats)
-        self.scores = np.sort(np.abs(resid) / sig)
+        fit_idx = score_idx = np.arange(len(resid))
+        if groups is not None:
+            order = {g: i for i, g in enumerate(sorted(set(groups)))}
+            half = np.array([order[g] % 2 for g in groups])
+            fit_idx, score_idx = np.flatnonzero(half == 0), np.flatnonzero(half == 1)
+        self.split = groups is not None
+        self.model = HeteroLinear(ridge_w=self.ridge_w).fit(np.zeros((len(fit_idx), 1)), resid[fit_idx], feats[fit_idx])
+        self.scores = np.sort(np.abs(resid[score_idx]) / self.sd(feats[score_idx]))
         return self
 
     def sd(self, feats):
@@ -45,9 +53,11 @@ class Calibrator:
         return y_hat - half, y_hat + half
 
     def to_dict(self):
-        return dict(ridge_w=self.ridge_w, model=self.model.to_dict(), scores=self.scores.tolist())
+        return dict(ridge_w=self.ridge_w, model=self.model.to_dict(), scores=self.scores.tolist(),
+                    split=getattr(self, "split", False))
 
     @classmethod
     def from_dict(cls, d):
         c = cls(d["ridge_w"]); c.model = HeteroLinear.from_dict(d["model"]); c.scores = np.array(d["scores"])
+        c.split = d.get("split", False)
         return c
