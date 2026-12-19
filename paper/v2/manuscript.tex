@@ -238,8 +238,12 @@ Fig.~\ref{fig:arch} shows the pipeline.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\linewidth]{fig1_architecture.pdf}
-\caption{Architecture. Solid boxes are implemented and evaluated; dashed boxes are proposed and not implemented. Only
-the fusion stage is trained.}\label{fig:arch}
+\caption{Architecture, shown on ReS move p38\_1 with the annotated mask. Shared geometry (left) feeds a scale branch
+(top), in which each hypothesis is weighted by a heteroscedastic reliability model and combined by a Gaussian product,
+and a placement branch (bottom). The fusion plot shows the real per-hypothesis densities from the deployed estimator,
+which was fitted on all 162 moves, so this example is in-sample. The placement thumbnail resizes the selected pixels by
+$\hat s$ and leaves the hole unfilled. Dashed cards are optional or proposed and are not evaluated. The networks are
+frozen; only the fusion stage is fitted.}\label{fig:arch}
 \end{figure}
 
 \subsection{Shared geometry}

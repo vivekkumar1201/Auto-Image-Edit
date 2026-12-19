@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebuild the V2 manuscript: figures -> PDF (latexmk) -> Word (pandoc, PNG figures) -> Overleaf ZIP.
-# Figures 2 and 8 need the ReS photos and depth cache; pass DATA and CACHE to regenerate them.
+# Figures 1, 2 and 8 need the ReS photos and depth cache; pass DATA and CACHE to regenerate them.
 set -eu
 cd "$(dirname "$0")"
 ROOT=../..
