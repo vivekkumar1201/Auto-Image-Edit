@@ -21,8 +21,9 @@ restoration, depth-model comparison) are **unverified**.
 * `python -m pytest`: 14/14 existing tests pass (17/17 with the two new audit tests).
 * `experiments/translation/verify.py`: verifies 3,888 photographic rows, 3,888 direction rows, 22,000 synthetic rows.
 * `downloads/package.py --check`: both archives match their sources.
-* No model inference was run: checkpoints come from Hugging Face, which this environment's network does not reach.
-  All reproduction below is from released per-move rows.
+* No model inference was run in Phase 1; all reproduction below is from released per-move rows.
+  *Correction (Phase 2):* an earlier draft said checkpoints come from Hugging Face and were unreachable. They are
+  downloaded from GitHub (`studio_models.py`), which is reachable, so model re-inference is possible here.
 
 ## 2. Independent reproduction of the 58-move foreground table
 

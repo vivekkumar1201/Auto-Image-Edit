@@ -5,13 +5,13 @@ Legend: ✅ done · ◐ partial · — not started · ⛔ blocked (reason given)
 | Component | Proposed | Implemented | Tested | Benchmarked | Outstanding |
 |---|---|---|---|---|---|
 | Phase 1: repo audit | ✅ | ✅ | ✅ | n/a | Patch-dependent items (defects 2, 4–7) |
-| Foreground-table reproduction (58 moves, CIs, strata) | ✅ | ✅ `experiments/audit_v2/` | ✅ `test_audit_reproduction.py` | ✅ from released rows | Model re-inference ⛔ (no Hugging Face access here) |
+| Foreground-table reproduction (58 moves, CIs, strata) | ✅ | ✅ `experiments/audit_v2/` | ✅ `test_audit_reproduction.py` | ✅ from released rows | Model re-inference possible (checkpoints from GitHub); not yet run |
 | Manuscript Tables 3 & 5 (supplied masks) check | ✅ | ✅ | ✅ | ✅ | Ranked-click columns need patch |
 | Defect 1 packaging guard | ✅ | ✅ `test_packaging.py` | ✅ mutation-checked | n/a | Re-run after patch applied |
 | Defect 3 grouping | ✅ | ◐ (released CSVs verified) | ✅ | n/a | Check patch scripts |
 | Defect 8 depth-only baseline | ✅ | ✅ (audit table) | ✅ | ✅ | Add to manuscript |
 | Defects 2, 4, 5, 6, 7 | ✅ | ⛔ patch not received | — | — | Need patch |
-| Phase 2 literature survey | ✅ | — | — | — | arxiv.org / CVF not in network allowlist; need web search or access |
-| Phase 3 formulation (reliability-weighted fusion) | ◐ hypothesis in audit §6 | — | — | — | |
+| Phase 2 literature survey | ✅ | ✅ `docs/v2/LITERATURE_SURVEY.md`, `paper/v2/references.bib` | ✅ primary sources read (levels R/A/M) | n/a | Patent US 9,542,722 unverified (Google Patents blocked); Wide2Long full text not read |
+| Phase 3 formulation (reliability-weighted fusion) | ◐ hypothesis in audit §6; design constraints in survey §7 | — | — | — | H1/H3 reclassified as cited baselines |
 | Phases 4–8 | ✅ | — | — | — | |
 | Apple M4 Pro measurements | ✅ | — | — | ⛔ | Must run on the user's Mac |
