@@ -729,7 +729,7 @@ python experiments/v2/calibrate.py DATA $C \
     $R/geocalib_res.json
 python experiments/v2/extract.py DATA $C \
     $R/hypotheses_res_h3.json \
-    --horizons $R/geocalib_res.json
+    --horizons $R/geocalib_res.json --registered
 python experiments/v2/phase5.py \
     $R/hypotheses_res_h3.json $R/phase5 --cache $C
 python experiments/v2/calibrate_uncertainty.py \

@@ -17,7 +17,10 @@ from scale_model import anchor
 from translation_v2.hypotheses import generate
 
 
-def main(root, cache, out, horizons=None, seed_mode="name"):
+A2_GATE = ("horizon_dev", "src_support_q")   # added to H23 by Amendment 2 (A2.1)
+
+
+def main(root, cache, out, horizons=None, seed_mode="name", registered=False):
     cal = json.loads(horizons.read_text()) if horizons else {}
     records = []
     for f in sorted(cache.glob("*.npz")):
@@ -30,6 +33,10 @@ def main(root, cache, out, horizons=None, seed_mode="name"):
         rng = np.random.default_rng(int(seed_mode) if seed is None else seed)
         hz = (np.array(cal[name]["lam"]), np.array(cal[name]["cov"])) if name in cal else None
         hyps, ctx = generate(depth, mask, q, rng=rng, horizon=hz)
+        if registered:   # reproduce the pre-Amendment-2 file: H23 without the gate features
+            for h in hyps:
+                if h.name == "H23":
+                    h.features = {k: v for k, v in h.features.items() if k not in A2_GATE}
         records.append(dict(case=name, pair=name.split("_")[0], fold=fold(name), amodal=amodal,
                             hypotheses=[asdict(h) for h in hyps], context=ctx,
                             label=dict(y=math.log(width(extent) / width(mask)), source_width=width(mask),
@@ -47,4 +54,6 @@ if __name__ == "__main__":
     ap.add_argument("data", type=Path); ap.add_argument("cache", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("--horizons", type=Path, help="GeoCalib output of calibrate.py (enables H3/H23)")
     ap.add_argument("--seed-mode", default="name", help="RANSAC seed: name (default, as Phase 5), drop (as the app), or an integer")
-    a = ap.parse_args(); main(a.data, a.cache, a.out, a.horizons, a.seed_mode)
+    ap.add_argument("--registered", action="store_true",
+                    help="write the registered (pre-Amendment 2) hypotheses: H23 without its gate features")
+    a = ap.parse_args(); main(a.data, a.cache, a.out, a.horizons, a.seed_mode, a.registered)
