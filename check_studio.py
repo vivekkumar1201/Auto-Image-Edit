@@ -48,7 +48,18 @@ def check():
     for name in ("placement", "visibility", "shadow", "final"):
         assert np.any(load_png(name))
     assert np.any(load_png("final") != plate)
-    assert client.post(base+"/place", json={"target": [10, 499]}).status_code == 400
+    edge_target = [156, 499]
+    ambiguous = client.post(base+"/place", json={"target": edge_target})
+    assert ambiguous.status_code == 422 and ambiguous.json["needsReference"]
+    resolved = process("place", target=edge_target, reference=[156, 490])
+    assert resolved["support"] == "Reference surface"
+    assert client.post(base+"/place", json={"target": [-1, 50]}).status_code == 400
+    process("mask", point=[291, 300])
+    assert load_png("mask")[300, 291] == 255
+    process("depth", scene="outdoor")
+    process("plate")
+    point_run = process("place", target=target)
+    assert point_run["support"] == "Automatic support" and point_run["scale"] > 1
     print("Studio passed on both depth models. Sample scale:", stats["scale"])
 
 
