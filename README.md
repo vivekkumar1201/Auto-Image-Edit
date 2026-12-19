@@ -36,6 +36,12 @@ Model sources are [MobileSAM](https://github.com/ChaoningZhang/MobileSAM), [Dept
 
 ![Relocation Studio after processing the sample photograph](studio-view.png)
 
+## Research and reproducibility
+
+The paper evaluates the original geometry baseline on 20 synthetic moves. Run `python benchmark_scale.py` from the repository root to reproduce its diameter-error table. The model-backed studio above extends that baseline with segmentation, estimated depth and learned inpainting.
+
+[Paper (PDF)](paper/manuscript.pdf) · [Editable Word draft](paper/manuscript.docx) · [Manuscript source](paper/manuscript.md) · [Research survey](RESEARCH.md)
+
 ## Earlier geometry baseline
 
 Open index.html for the interactive horizon experiment. It copies an outlined object. The standalone Python pipeline below moves it and fills its old location. Both use the bottom center of the selection as the floor contact.
