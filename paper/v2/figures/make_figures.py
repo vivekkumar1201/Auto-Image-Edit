@@ -2,7 +2,7 @@
 
     PYTHONPATH=. python paper/v2/figures/make_figures.py [--data DATA_ROOT] [--cache DEPTH_CACHE]
 
-Figures 2 and 8 also need the ReS photos (--data) and the depth cache (--cache). The others read only CSV/JSON
+Figures 1, 2 and 8 also need the ReS photos (--data) and the depth cache (--cache). The others read only CSV/JSON
 under experiments/v2/results. Nothing is simulated: every mark is a measured value or a real image.
 """
 from __future__ import annotations
@@ -73,36 +73,205 @@ def arrow(ax, a, b, dashed=False):
                                  ls="--" if dashed else "-", shrinkA=2, shrinkB=2))
 
 
-def fig_architecture():
-    fig, ax = plt.subplots(figsize=(7.2, 4.0)); ax.set_xlim(0, 16.0); ax.set_ylim(0, 8.2); ax.axis("off")
-    G, HX, FX, OX = 2.45, 6.35, 10.25, 14.05          # column x positions
-    gw, hw, fw, ow = 3.3, 3.3, 3.2, 1.9
-    box(ax, 0.1, 3.4, 2.0, 1.4, "RGB photo $I$\nselection\ndrop point $q$", PASTEL["input"], size=6.2)
-    geo = [(5.7, "Metric depth $\\hat Z$\nDepth Anything V2 S"), (3.5, "Mask $M$, contact $c$\nMobileSAM / annotated"),
-           (1.3, "Gravity, focal length\nGeoCalib $\\to \\ell_\\infty$")]
-    for y, t in geo:
-        box(ax, G, y, gw, 1.1, t, PASTEL["geo"], size=6.2)
-        arrow(ax, (2.1, 4.1), (G, y + 0.55))
-    hyp = [(6.4, "H1  contact-depth ratio\n$\\log \\hat Z_c / \\hat Z_q$"),
-           (5.0, "H2$_k$  support plane $k$\n$\\lambda_k^\\top\\tilde{q}\\,/\\,\\lambda_k^\\top\\tilde{c}$"),
-           (3.6, "H3  horizon line\n$\\ell_\\infty^\\top\\tilde{q}\\,/\\,\\ell_\\infty^\\top\\tilde{c}$"),
-           (2.2, "H23  plane + horizon\nfused line")]
-    for y, t in hyp:
-        box(ax, HX, y, hw, 1.0, t, PASTEL["hyp"], size=6.2)
-        arrow(ax, (HX + hw, y + 0.5), (FX, min(max(y + 0.5, 3.3), 5.8)))
-    box(ax, HX, 0.4, hw, 1.0, "E8 depth-layer\nreprojection (not impl.)", "#f7f7f7", dashed=True, size=6.2)
-    links = [(5.7, 6.4), (5.7, 5.0), (3.5, 6.4), (3.5, 5.0), (3.5, 3.6), (1.3, 3.6), (1.3, 2.2)]
-    for ya, yb in links:
-        arrow(ax, (G + gw, ya + 0.55), (HX, yb + 0.5))
-    arrow(ax, (G + gw, 6.25), (HX, 0.9), dashed=True)
-    box(ax, FX, 3.0, fw, 3.1, "Reliability-aware\nfusion\n\nheteroscedastic $\\sigma_j(\\phi)$\ncompatibility clusters\nmixture + outlier\nconformal interval",
-        PASTEL["fuse"], size=6.2)
-    box(ax, FX, 0.4, fw, 1.6, "Stage D joint segm.\nStage E rendering\n(not in V2 eval.)", "#f7f7f7", dashed=True, size=6.2)
-    box(ax, OX, 3.65, ow, 1.8, "$\\hat s=\\exp\\hat y$\n80 % interval\nchosen surface", PASTEL["out"], size=6.2)
-    arrow(ax, (FX + fw, 4.55), (OX, 4.55)); arrow(ax, (FX + fw / 2, 3.0), (FX + fw / 2, 2.0), dashed=True)
-    ax.text(0.1, 7.85, "Solid: implemented and evaluated.  Dashed: proposed, not implemented.  Networks are frozen; "
-            "only the fusion stage is trained.", fontsize=6.5, color=INK2)
-    save(fig, "fig1_architecture")
+# Reference style (user-supplied architecture figure): pastel rounded panels, bold serif titles, real thumbnails.
+ARCH = dict(geo=("#dde3f3", "#b3bfe2"), card=("#f3f5fc", "#cfd6ee"), top=("#ece4f5", "#c9b6e2"),
+            stage=("#dbe9f8", "#b2cdee"), bottom=("#e3f1dc", "#b6d9a8"), model=("#e8dcf5", "#9f82c8"),
+            merge=("#fdeec0", "#e6c76f"), todo=("#f6f6f6", "#9a9a9a"))
+
+
+def panel(ax, x, y, w, h, colors, title=None, title_at="left", size=6.8, dashed=False, r=0.55, lw=0.9):
+    fc, ec = colors
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={r}", fc=fc, ec=ec, lw=lw,
+                                ls=(0, (4, 3)) if dashed else "-"))
+    if title:
+        tx = x + 0.4 if title_at == "left" else x + w / 2
+        ax.text(tx, y + h - 0.32, title, ha="left" if title_at == "left" else "center", va="top", fontsize=size,
+                fontweight="bold", color=INK, linespacing=1.15)
+
+
+def thumb(ax, img, x, y, w, cmap=None, vmin=None, vmax=None):
+    """Place an image with its true aspect ratio; return (h, to_data, clip) for vector overlays."""
+    H, W = img.shape[:2]; h = w * H / W
+    ax.imshow(img, extent=(x, x + w, y, y + h), cmap=cmap, vmin=vmin, vmax=vmax, interpolation="lanczos", zorder=3)
+    clip = Rectangle((x, y), w, h, transform=ax.transData, fill=False, ec="#8c8c8c", lw=0.5, zorder=4)
+    ax.add_patch(clip)
+    return h, (lambda u, v: (x + np.asarray(u) / W * w, y + h - np.asarray(v) / H * h)), clip
+
+
+def flow(ax, pts, head=True, color=INK, lw=1.1):
+    pts = np.asarray(pts, float)
+    if len(pts) > 2:
+        ax.plot(pts[:-1, 0], pts[:-1, 1], color=color, lw=lw, solid_capstyle="round", zorder=2)
+    ax.add_patch(FancyArrowPatch(tuple(pts[-2]), tuple(pts[-1]), arrowstyle="-|>" if head else "-",
+                                 mutation_scale=8, lw=lw, color=color, shrinkA=0, shrinkB=0, zorder=2))
+
+
+def fig_architecture(data, cache, case="p38_1"):
+    import cv2
+    from data import destination, load_photo
+    from scale_model import anchor
+    from geometry.support import ransac_planes
+    from translation_v2.calibration import Calibrator, features
+    from translation_v2.estimator import Estimator
+    from translation_v2.hypotheses import _samples, generate
+    with np.load(Path(cache) / f"{case}.npz") as z:
+        depth, mask = z["depth"], z["annotation"]
+    photo = load_photo(data, case)[..., ::-1].copy()
+    pair, d = case.split("_"); target = load_photo(data, f"{pair}_{3 - int(d)}")[..., ::-1]
+    _, ext, _ = destination(data, case, depth.shape); q = anchor(ext); c = anchor(mask)
+    hz = json.loads((RES / "geocalib_res.json").read_text())[case]; lam = np.array(hz["lam"])
+    seed = zlib.crc32(case.encode())
+    hyps, ctx = generate(depth, mask, q, rng=np.random.default_rng(seed), horizon=(lam, np.array(hz["cov"])))
+    art = json.loads((REPO / "studio_assets/v2_estimator.json").read_text())
+    est_m, cal = Estimator.from_dict(art["estimator"]), Calibrator.from_dict(art["calibrator"])
+    est = est_m.predict(hyps, ctx); obs = est_m.observations(hyps, ctx)
+    lo, hi = cal.interval(est.log_scale, features(est, hyps, ctx), 0.2); lo, hi = float(lo[0]), float(hi[0])
+    rec = {r["case"]: r for r in json.loads((RES / "hypotheses_res_h3.json").read_text())}[case]
+    y_true = rec["label"]["y"]
+    Hh, Ww = depth.shape
+    u, v, zz = _samples(depth, mask, c, q, max(4, round(0.045 * min(Hh, Ww))))
+    planes = ransac_planes(u, v, zz, max(Hh, Ww), np.random.default_rng(seed))
+    hx = np.array([0, Ww - 1]); hy = -(lam[0] * hx + lam[2]) / lam[1]
+    m = mask > 0
+    removed = photo.copy(); removed[m] = 255
+    # placement preview: the selected pixels resized by s_hat with their base at q (hole left unfilled)
+    s_hat = math.exp(est.log_scale); bx, by, bw, bh = cv2.boundingRect(mask)
+    crop, cm = photo[by:by + bh, bx:bx + bw], m[by:by + bh, bx:bx + bw].astype(np.uint8)
+    nw, nh = max(1, round(bw * s_hat)), max(1, round(bh * s_hat))
+    crop = cv2.resize(crop, (nw, nh), interpolation=cv2.INTER_LINEAR); cm = cv2.resize(cm, (nw, nh), interpolation=cv2.INTER_NEAREST) > 0
+    placed = removed.copy(); x0, y0 = int(round(q[0] - nw / 2)), int(round(q[1] - nh))
+    xa, ya, xb, yb = max(x0, 0), max(y0, 0), min(x0 + nw, Ww), min(y0 + nh, Hh)
+    sub = cm[ya - y0:yb - y0, xa - x0:xb - x0]
+    placed[ya:yb, xa:xb][sub] = crop[ya - y0:yb - y0, xa - x0:xb - x0][sub]
+
+    with plt.rc_context({"font.serif": ["Liberation Serif", "DejaVu Serif"], "mathtext.fontset": "stix"}):
+        fig, ax = plt.subplots(figsize=(7.2, 7.2 * 18.2 / 38)); ax.set_xlim(0, 38); ax.set_ylim(0, 18.2)
+        ax.set_aspect("equal"); ax.axis("off")
+        lab = dict(ha="center", va="top", fontsize=5.6, color=INK, linespacing=1.15)
+        dot = dict(ms=3.2, mfc="white", mec=INK, mew=0.7, zorder=6)
+
+        # input
+        h, P, clip = thumb(ax, photo, 0.2, 9.0, 3.4)
+        ax.contour(*np.meshgrid(*P(np.arange(Ww), np.arange(Hh))), m, levels=[0.5], colors=[BLUE], linewidths=0.6, zorder=5)
+        ax.add_patch(FancyArrowPatch(P(*c), P(*q), arrowstyle="-|>", mutation_scale=5, lw=0.8, color="white", zorder=6))
+        ax.plot(*P(*c), "o", **dot); ax.plot(*P(*q), "o", **dot)
+        ax.text(1.9, 8.75, "Input $I$\nselection, drag $c\\rightarrow q$", **lab)
+        flow(ax, [(3.7, 10.3), (4.15, 10.3)])
+
+        # shared geometry
+        panel(ax, 4.2, 2.5, 4.9, 15.4, ARCH["geo"], "Shared Geometry\nEstimation", title_at="center", size=6.0)
+        cards = [(11.85, "Segmentation", "$M$"), (7.2, "Metric Depth", "$\\hat Z$"), (2.75, "Camera / Horizon", "$\\ell_\\infty$")]
+        for k, (cy, title, sym) in enumerate(cards):
+            panel(ax, 4.45, cy, 4.4, 4.15, ARCH["card"], title, title_at="center", size=5.8, r=0.4, lw=0.6)
+            if k == 0:
+                thumb(ax, np.where(m, 255, 0).astype(np.uint8), 5.0, cy + 0.55, 2.75, cmap="gray", vmin=0, vmax=255)
+            elif k == 1:
+                thumb(ax, depth, 5.0, cy + 0.55, 2.75, cmap="turbo_r")
+            else:
+                h2, P2, cl2 = thumb(ax, photo, 5.0, cy + 0.55, 2.75)
+                ax.plot(*P2(hx, hy), color=ORANGE, lw=1.0, zorder=5, clip_path=cl2)
+            ax.text(8.25, cy + 0.55 + 1.03, sym, ha="center", va="center", fontsize=8, fontweight="bold", color=INK)
+
+        # branch split
+        ax.plot([9.1, 9.6], [10.3, 10.3], color=INK, lw=1.1, zorder=2)
+        flow(ax, [(9.6, 10.3), (9.6, 13.3), (10.05, 13.3)]); flow(ax, [(9.6, 10.3), (9.6, 5.3), (10.05, 5.3)])
+
+        # scale branch
+        panel(ax, 10.1, 9.1, 21.3, 8.8, ARCH["top"], "Scale Branch (Geometric Evidence and Fusion)")
+        panel(ax, 10.4, 9.4, 11.7, 7.3, ARCH["stage"], "Stage 1: Geometric Scale Hypotheses", title_at="center", size=6.2, r=0.45, lw=0.7)
+        tw = 3.4
+        h, P, cl = thumb(ax, depth, 10.65, 12.0, tw, cmap="turbo_r")
+        for pt in (c, q):
+            ax.plot(*P(*pt), "o", **dot)
+        ax.text(10.65 + tw / 2, 11.75, "H1: depth ratio\n$\\hat Z_c\\,/\\,\\hat Z_q$", **lab)
+        h, P, cl = thumb(ax, (photo * 0.45 + 255 * 0.55).astype(np.uint8), 14.5, 12.0, tw)
+        for k, pl in enumerate(planes[:3]):
+            sp = pl.support
+            ax.scatter(*P(sp[:, 0], sp[:, 1]), s=0.35, color=[BLUE, AQUA, ORANGE][k], linewidths=0, zorder=5, clip_path=cl)
+        ax.text(14.5 + tw / 2, 11.75, "H2$_k$: support plane\n$\\lambda_k^{\\top}\\tilde q\\,/\\,\\lambda_k^{\\top}\\tilde c$", **lab)
+        h, P, cl = thumb(ax, photo, 18.35, 12.0, tw)
+        ax.plot(*P(hx, hy), color=ORANGE, lw=1.0, zorder=5, clip_path=cl)
+        for pt in (c, q):
+            yh = -(lam[0] * pt[0] + lam[2]) / lam[1]
+            ax.plot(*P([pt[0], pt[0]], [yh, pt[1]]), color="white", lw=0.6, ls=(0, (2, 1.5)), zorder=5, clip_path=cl)
+            ax.plot(*P(*pt), "o", **dot)
+        ax.text(18.35 + tw / 2, 11.75, "H3: horizon\n$\\ell_\\infty^{\\top}\\tilde q\\,/\\,\\ell_\\infty^{\\top}\\tilde c$", **lab)
+        flow(ax, [(22.1, 13.0), (22.6, 13.0)])
+
+        panel(ax, 22.6, 9.4, 8.5, 7.3, ARCH["stage"], "Stage 2: Reliability-Aware Fusion", title_at="center", size=5.9, r=0.45, lw=0.7)
+        panel(ax, 22.8, 12.3, 1.95, 1.4, ARCH["model"], r=0.3, lw=0.8)
+        ax.text(23.775, 13.0, "$\\sigma_j(\\phi)$", ha="center", va="center", fontsize=7.5, color=INK, fontweight="bold")
+        flow(ax, [(24.75, 13.0), (25.05, 13.0)])
+        ax.add_patch(plt.Circle((25.5, 13.0), 0.45, fc="white", ec=INK, lw=0.9, zorder=3))
+        ax.text(25.5, 13.0, "$\\Pi$", ha="center", va="center", fontsize=8, color=INK, zorder=4)
+        flow(ax, [(25.95, 13.0), (26.3, 13.0)])
+        ia = ax.inset_axes([26.3, 12.15, 4.55, 3.3], transform=ax.transData)
+        cols = {"H1": BLUE, "H2": AQUA, "H3": ORANGE, "H23": ORANGE}
+        mus = [o.implied[0] for o in obs] + [est.log_scale, y_true]
+        xs = np.linspace(min(mus) - 0.5, max(mus) + 0.5, 400)
+        for o in obs:
+            mu, var = o.implied
+            ia.plot(xs, np.exp(-0.5 * (xs - mu) ** 2 / var) / math.sqrt(2 * math.pi * var), color=cols[o.name], lw=0.9)
+        pdf = np.exp(-0.5 * (xs - est.log_scale) ** 2 / est.sd ** 2) / (est.sd * math.sqrt(2 * math.pi))
+        ia.fill_between(xs, pdf, color=INK, alpha=0.18, lw=0); ia.plot(xs, pdf, color=INK, lw=1.1)
+        ia.axvspan(lo, hi, color=GRAY, alpha=0.18, lw=0)
+        ia.axvline(y_true, color=INK, lw=0.7, ls=(0, (2, 1.5)))
+        ia.set_yticks([]); ia.tick_params(labelsize=4.8, length=1.5, pad=1)
+        ia.spines["left"].set_visible(False)
+        ia.text(1.0, 0.98, "log $s$", transform=ia.transAxes, ha="right", va="top", fontsize=5, color=INK2)
+        ia.set_facecolor("white")
+        ax.text(23.775, 12.1, "reliability", **lab)
+        ax.text(26.65, 11.3, "black: fused $\\hat y\\pm\\hat\\sigma$;  gray band: 80 % interval\ncolour: H1 / H2$_k$ / H3;  dashed: annotated $y$", **dict(lab, fontsize=4.9))
+
+        # placement branch
+        panel(ax, 10.1, 2.5, 21.3, 6.15, ARCH["bottom"], "Placement Branch (Removal and Re-rendering)")
+        bx0 = [10.6, 15.3, 20.0, 24.7]
+        thumb(ax, removed, bx0[0], 4.35, tw)
+        ax.text(bx0[0] + tw / 2, 4.1, "$I_b = I \\odot (1-M)$", **lab)
+        h, P, cl = thumb(ax, placed, bx0[1], 4.35, tw)
+        ax.plot(*P(*q), "o", **dot)
+        ax.text(bx0[1] + tw / 2, 4.1, "Resize by $\\hat s$,\nbase at $q$", **lab)
+        for xx, txt, cap in ((bx0[2], "LaMa\n(optional)", "Hole Inpainting\nnot evaluated"),
+                             (bx0[3], "Stage E", "Layered Compositing\nproposed")):
+            panel(ax, xx, 4.35, tw, tw * Hh / Ww, ARCH["todo"], r=0.25, dashed=True, lw=0.7)
+            ax.text(xx + tw / 2, 4.35 + tw * Hh / Ww / 2, txt, ha="center", va="center", fontsize=6.2, color=INK2)
+            ax.text(xx + tw / 2, 4.1, cap, **lab)
+        ymid = 4.35 + tw * Hh / Ww / 2
+        for xa_ in bx0[:-1]:
+            flow(ax, [(xa_ + tw + 0.1, ymid), (xa_ + 4.7 - 0.1, ymid)])
+
+        # merge and output
+        panel(ax, 31.8, 8.75, 2.8, 2.9, ARCH["merge"], r=0.35, lw=0.8)
+        ax.text(33.2, 10.2, "Scale +\nPlacement", ha="center", va="center", fontsize=5.6, fontweight="bold", color=INK, linespacing=1.15)
+        flow(ax, [(31.4, 13.3), (33.2, 13.3), (33.2, 11.65)]); flow(ax, [(28.1, ymid), (33.2, ymid), (33.2, 8.75)])
+        flow(ax, [(34.6, 10.2), (34.75, 10.2), (34.76, 10.2)], head=False)
+        h, P, cl = thumb(ax, target, 34.75, 9.0, 3.05)
+        tx, ty, tw_, th_ = cv2.boundingRect(ext)
+        ax.add_patch(Rectangle(P(tx, ty + th_), tw_ / Ww * 3.05, th_ / Hh * h, fill=False, ec="white", lw=0.7, ls=(0, (2, 1.5)), zorder=6))
+        pw, ph = bw * s_hat, bh * s_hat
+        ax.add_patch(Rectangle(P(q[0] - pw / 2, q[1]), pw / Ww * 3.05, ph / Hh * h, fill=False, ec=ORANGE, lw=0.9, zorder=6))
+        ax.text(36.27, 8.75, f"Output $\\hat s$ = {s_hat:.2f}\n80 %: [{math.exp(lo):.2f}, {math.exp(hi):.2f}]\n"
+                f"annotated $s$ = {math.exp(y_true):.2f}", **dict(lab, fontsize=5.3))
+
+        # legend
+        panel(ax, 0.2, 0.15, 37.6, 1.85, ("white", "#a6a6a6"), dashed=True, r=0.45, lw=0.7)
+        ly = 1.07; lt = dict(ha="left", va="center", fontsize=5.4, color=INK, linespacing=1.1)
+        panel(ax, 0.8, ly - 0.45, 1.3, 0.9, ARCH["model"], r=0.2, lw=0.7)
+        ax.text(1.45, ly, "$\\sigma_j$", ha="center", va="center", fontsize=7, color=INK)
+        ax.text(2.35, ly, ": heteroscedastic\n  reliability model", **lt)
+        ax.add_patch(plt.Circle((7.9, ly), 0.42, fc="white", ec=INK, lw=0.8))
+        ax.text(7.9, ly, "$\\Pi$", ha="center", va="center", fontsize=7, color=INK)
+        ax.text(8.5, ly, ": Gaussian-product fusion over\n  compatible hypotheses + outlier", **lt)
+        rng_ = np.random.default_rng(1)
+        for k, col in enumerate([BLUE, AQUA, ORANGE]):
+            pts = rng_.normal(0, 0.12, (14, 2)) + [16.0 + 0.35 * k, ly + 0.15 * (k - 1)]
+            ax.scatter(pts[:, 0], pts[:, 1], s=0.8, color=col, linewidths=0)
+        ax.text(16.95, ly, ": RANSAC support-plane\n  inliers (icon)", **lt)
+        ax.plot([23.0, 24.2], [ly, ly], color=ORANGE, lw=1.2)
+        ax.text(24.4, ly, ": GeoCalib horizon $\\ell_\\infty$", **lt)
+        panel(ax, 30.1, ly - 0.45, 1.3, 0.9, ARCH["todo"], dashed=True, r=0.2, lw=0.7)
+        ax.text(31.65, ly, ": proposed or optional,\n  not evaluated in V2", **lt)
+        save(fig, "fig1_architecture")
 
 
 # ------------------------------------------------------------------ Fig 2 hypotheses on a real photo
@@ -294,8 +463,8 @@ if __name__ == "__main__":
     ap.add_argument("--data", type=Path, default=Path("/home/user/liyaojiang1998/pixelman/datasets/ReS"))
     ap.add_argument("--cache", type=Path, default=Path("/home/user/v2-cache"))
     a = ap.parse_args()
-    fig_architecture(); fig_compression(); fig_ablation(); fig_strata(); fig_calibration(); fig_seeds()
+    fig_compression(); fig_ablation(); fig_strata(); fig_calibration(); fig_seeds()
     if a.data.exists() and a.cache.exists():
-        fig_hypotheses(a.data, a.cache); fig_qualitative(a.data, a.cache)
+        fig_architecture(a.data, a.cache); fig_hypotheses(a.data, a.cache); fig_qualitative(a.data, a.cache)
     else:
-        print("skipped figures 2 and 8 (ReS photos / depth cache not found)")
+        print("skipped figures 1, 2 and 8 (ReS photos / depth cache not found)")
